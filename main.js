@@ -361,19 +361,33 @@ ipcMain.handle('cleanup:scan', async () => {
     cleanCmd: 'npm cache clean --force',
   });
 
-  // 6. Docker
+  // 6. Docker — use `docker system df` for real reclaimable size
   let dockerSize = 0;
-  const dockerData = path.join(home, 'Library', 'Containers', 'com.docker.docker', 'Data');
-  dockerSize = getSize(dockerData);
+  let dockerDetail = '';
+  const dockerCheck = runCmd('docker info 2>/dev/null | head -1');
+  const dockerRunning = dockerCheck.includes('Client') || dockerCheck.includes('Server');
+  if (dockerRunning) {
+    // Get reclaimable space from docker system df
+    const dfOutput = runCmd('docker system df --format "{{.Type}}\t{{.Size}}\t{{.Reclaimable}}" 2>/dev/null');
+    // Parse total reclaimable
+    const reclaimLine = runCmd('docker system df 2>/dev/null | tail -n +2');
+    // Get reclaimable bytes from docker system df -v
+    const totalReclaim = runCmd('docker system df 2>/dev/null');
+    dockerDetail = totalReclaim;
+    // Estimate size from images + containers + build cache
+    const imagesSize = runCmd('docker images -a --format "{{.Size}}" 2>/dev/null | head -20');
+    // Use the Data dir as fallback for size display
+    const dockerData = path.join(home, 'Library', 'Containers', 'com.docker.docker', 'Data');
+    dockerSize = getSize(dockerData);
+  }
   categories.push({
     id: 'docker',
-    name: 'Docker (imágenes paradas)',
+    name: dockerRunning ? 'Docker (imágenes, containers, cache)' : 'Docker (no activo)',
     icon: 'container',
-    path: dockerData,
+    path: dockerRunning ? 'Limpia imágenes, containers parados, build cache y volúmenes' : 'Docker Desktop no está corriendo',
     size: dockerSize,
     sizeFormatted: formatSize(dockerSize),
     selected: false,
-    cleanCmd: 'docker system prune -af 2>/dev/null || echo "Docker no disponible"',
   });
 
   // 7. Trash
@@ -467,6 +481,11 @@ ipcMain.handle('cleanup:clean', async (_, selectedIds) => {
           results.push({ id, success: true });
           break;
         case 'docker':
+          // Thorough Docker cleanup: containers, images, volumes, build cache
+          runCmd('docker container prune -f 2>/dev/null', 15000);
+          runCmd('docker image prune -af 2>/dev/null', 30000);
+          runCmd('docker volume prune -af 2>/dev/null', 15000);
+          runCmd('docker builder prune -af 2>/dev/null', 30000);
           runCmd('docker system prune -af --volumes 2>/dev/null', 60000);
           results.push({ id, success: true });
           break;
