@@ -147,19 +147,13 @@ body {
   gap: 12px;
 }
 
-.sidebar-brand-icon {
-  width: 40px;
-  height: 40px;
+.sidebar-brand-logo {
+  width: 44px;
+  height: 44px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #00e5ff, #00b8d4);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 4px 16px rgba(0, 229, 255, 0.3);
-}
-
-.sidebar-brand-icon svg {
-  color: white;
+  object-fit: cover;
+  box-shadow: 0 2px 12px rgba(0, 229, 255, 0.25);
+  flex-shrink: 0;
 }
 
 .sidebar-brand-text {

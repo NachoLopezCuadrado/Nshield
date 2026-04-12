@@ -7,13 +7,13 @@ const navItems = [
   { id: 'optimizer', label: 'Optimización', icon: Rocket },
 ];
 
+import logo from '../assets/logo.jpg';
+
 export default function Sidebar({ activePanel, onNavigate }) {
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
-        <div className="sidebar-brand-icon">
-          <Shield size={22} />
-        </div>
+        <img src={logo} alt="N Shield" className="sidebar-brand-logo" />
         <div className="sidebar-brand-text">
           <span className="sidebar-brand-name">N Shield</span>
           <span className="sidebar-brand-version">v1.0.0</span>
