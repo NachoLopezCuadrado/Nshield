@@ -39,12 +39,18 @@ function createWindow() {
 }
 
 // ─── Helper: run shell command safely ───
+const SHELL_ENV = {
+  ...process.env,
+  PATH: `/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:${process.env.PATH || ''}`,
+};
+
 function runCmd(cmd, timeout = 10000) {
   try {
     return execSync(cmd, {
       encoding: 'utf-8',
       timeout,
       stdio: ['pipe', 'pipe', 'pipe'],
+      env: SHELL_ENV,
     }).trim();
   } catch (e) {
     return e.stderr ? e.stderr.trim() : e.message;
