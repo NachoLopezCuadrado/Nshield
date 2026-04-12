@@ -625,28 +625,32 @@ ipcMain.handle('optimizer:run', async (_, action) => {
 
 // ─── IPC: APPS SCAN ───
 ipcMain.handle('apps:scan', async () => {
-  const appsDir = '/Applications';
   const apps = [];
   try {
-    const items = fs.readdirSync(appsDir);
-    for (const item of items) {
-      if (!item.endsWith('.app')) continue;
-      const fullPath = path.join(appsDir, item);
+    // Single bulk command for ALL app sizes at once (instant vs 30s+ loop)
+    const duOutput = runCmd('du -sk /Applications/*.app 2>/dev/null', 30000);
+    const lines = duOutput.split('\n').filter(l => l.trim());
+    for (const line of lines) {
+      const match = line.match(/^(\d+)\t(.+)$/);
+      if (!match) continue;
+      const sizeKB = parseInt(match[1]) || 0;
+      const fullPath = match[2];
+      const name = path.basename(fullPath, '.app');
+      const sizeBytes = sizeKB * 1024;
+      // Check if writable (system app detection)
+      let isSystem = false;
       try {
-        const sizeStr = runCmd(`du -sk "${fullPath}" 2>/dev/null | awk '{print $1}'`, 15000);
-        const sizeKB = parseInt(sizeStr) || 0;
-        const sizeBytes = sizeKB * 1024;
-        const name = item.replace('.app', '');
-        // Skip system apps
-        const isSystem = runCmd(`test -w "${fullPath}" && echo "writable" || echo "system"`);
-        apps.push({
-          name,
-          path: fullPath,
-          size: sizeBytes,
-          sizeFormatted: formatSize(sizeBytes),
-          isSystem: isSystem.includes('system'),
-        });
-      } catch (e) { /* skip inaccessible apps */ }
+        fs.accessSync(fullPath, fs.constants.W_OK);
+      } catch {
+        isSystem = true;
+      }
+      apps.push({
+        name,
+        path: fullPath,
+        size: sizeBytes,
+        sizeFormatted: formatSize(sizeBytes),
+        isSystem,
+      });
     }
   } catch (e) { /* ignore */ }
   // Sort by size descending
