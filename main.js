@@ -557,28 +557,30 @@ ipcMain.handle('optimizer:stats', async () => {
   const usedMem = (activePages + wiredPages + compressedPages) * pageSize;
   const memPercent = Math.round((usedMem / totalMem) * 100);
 
-  // Disk usage (df -h = base-2 human-readable, proper macOS units)
-  const diskInfo = runCmd("df -h / | tail -1 | awk '{print $2, $3, $4, $5}'").split(' ');
+  // Disk usage (df -H = base-10 GB to match Finder/macOS display)
+  const diskInfo = runCmd("df -H / | tail -1 | awk '{print $2, $3, $4, $5}'").split(' ');
   const diskTotal = diskInfo[0] || '0';
   const diskUsed = diskInfo[1] || '0';
   const diskFree = diskInfo[2] || '0';
   const diskPercent = parseInt(diskInfo[3]) || 0;
 
   // Top processes by memory (macOS-compatible: ps -eo with -r flag for sorting)
-  const topProcs = runCmd('ps -eo pid,pcpu,pmem,comm -r | head -6 | tail -5');
+  // Get more than needed so we can filter out ourselves
+  const topProcs = runCmd('ps -eo pid,pcpu,pmem,comm -r | head -20 | tail -19');
   const processes = topProcs.split('\n').map(line => {
     const parts = line.trim().split(/\s+/);
     if (parts.length < 4) return null;
     const pid = parts[0];
     const cpu = parseFloat(parts[1]);
     const mem = parseFloat(parts[2]);
-    // The command path is everything from parts[3] onward
     const fullPath = parts.slice(3).join(' ');
-    // Extract just the app/process name from the path
     const nameMatch = fullPath.match(/\/([^/]+?)(?:\.app|$)/);
     const name = nameMatch ? nameMatch[1] : fullPath.split('/').pop();
     return { pid, cpu, mem, name };
-  }).filter(Boolean);
+  }).filter(Boolean)
+    // Filter out N Shield / Electron Helper processes
+    .filter(p => !p.name.includes('N Shield') && !p.name.includes('Electron') && p.name !== 'Electron Helper')
+    .slice(0, 5);
 
   // Uptime
   const uptime = runCmd('uptime');
