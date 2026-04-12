@@ -148,12 +148,12 @@ body {
 }
 
 .sidebar-brand-logo {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  object-fit: cover;
-  box-shadow: 0 2px 12px rgba(0, 229, 255, 0.25);
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  object-fit: contain;
   flex-shrink: 0;
+  filter: drop-shadow(0 2px 8px rgba(0, 229, 255, 0.3));
 }
 
 .sidebar-brand-text {
