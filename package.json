@@ -31,7 +31,9 @@
       "target": [
         {
           "target": "dmg",
-          "arch": ["arm64"]
+          "arch": [
+            "arm64"
+          ]
         }
       ],
       "category": "public.app-category.utilities",
@@ -51,5 +53,19 @@
       "build/**/*",
       "assets/**/*"
     ]
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/KrilinZ/nshield.git"
+  },
+  "homepage": "https://github.com/KrilinZ/nshield",
+  "keywords": [
+    "macos",
+    "security",
+    "cleanup",
+    "optimization",
+    "electron",
+    "homebrew",
+    "system-utility"
+  ]
 }
