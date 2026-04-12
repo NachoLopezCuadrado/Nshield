@@ -7,7 +7,7 @@ const navItems = [
   { id: 'optimizer', label: 'Optimización', icon: Rocket },
 ];
 
-import logo from '../assets/logo.jpg';
+import logo from '../assets/logo.png';
 
 export default function Sidebar({ activePanel, onNavigate }) {
   return (
