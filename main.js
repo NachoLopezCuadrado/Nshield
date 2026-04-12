@@ -68,6 +68,15 @@ function runSudo(cmd) {
   }
 }
 
+// ─── Helper: format bytes to human-readable ───
+function formatSize(bytes) {
+  if (!bytes || bytes === 0) return '0 B';
+  const k = 1024;
+  const sizes = ['B', 'KB', 'MB', 'GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+}
+
 // ─── IPC: SECURITY SCAN ───
 ipcMain.handle('shield:scan', async () => {
   const FW = '/usr/libexec/ApplicationFirewall/socketfilterfw';
@@ -627,24 +636,19 @@ ipcMain.handle('optimizer:run', async (_, action) => {
 ipcMain.handle('apps:scan', async () => {
   const apps = [];
   try {
-    // Use find to handle spaces in app names correctly
-    const duOutput = runCmd('find /Applications -maxdepth 1 -name "*.app" -exec du -sk {} +', 30000);
-    if (!duOutput || duOutput.length < 5) return apps;
-    const lines = duOutput.split('\n').filter(l => l.trim());
-    for (const line of lines) {
-      const match = line.match(/^(\d+)\t(.+)$/);
-      if (!match) continue;
-      const sizeKB = parseInt(match[1]) || 0;
-      const fullPath = match[2].trim();
-      if (!fullPath.endsWith('.app')) continue;
+    const lsOutput = runCmd('ls -1d /Applications/*.app 2>/dev/null', 15000);
+    if (!lsOutput || lsOutput.length < 3) return apps;
+    const appPaths = lsOutput.split('\n').filter(l => l.trim().endsWith('.app'));
+    for (const fullPath of appPaths) {
       const name = path.basename(fullPath, '.app');
-      const sizeBytes = sizeKB * 1024;
-      let isSystem = false;
+      let sizeBytes = 0;
       try {
-        fs.accessSync(fullPath, fs.constants.W_OK);
-      } catch {
-        isSystem = true;
-      }
+        const sizeOut = runCmd('du -sk "' + fullPath + '" 2>/dev/null', 10000);
+        const m = sizeOut ? sizeOut.match(/^(\d+)/) : null;
+        sizeBytes = m ? parseInt(m[1]) * 1024 : 0;
+      } catch {}
+      let isSystem = false;
+      try { fs.accessSync(fullPath, fs.constants.W_OK); } catch { isSystem = true; }
       apps.push({
         name,
         path: fullPath,
