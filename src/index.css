@@ -1182,13 +1182,15 @@ body {
   color: #a78bfa;
 }
 
-.brew-type-badge.orphan {
-  background: rgba(239, 68, 68, 0.12);
-  color: var(--accent-red);
+.brew-type-badge.orphan,
+.brew-type-badge.dep {
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--accent-orange);
 }
 
-.orphan-pkg {
-  border-left: 3px solid var(--accent-red) !important;
+.orphan-pkg,
+.dep-pkg {
+  border-left: 3px solid var(--accent-orange) !important;
 }
 
 /* ── Startup Items ── */

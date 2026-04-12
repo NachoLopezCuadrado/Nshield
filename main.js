@@ -648,7 +648,10 @@ ipcMain.handle('apps:scan', async () => {
         sizeBytes = m ? parseInt(m[1]) * 1024 : 0;
       } catch {}
       let isSystem = false;
-      try { fs.accessSync(fullPath, fs.constants.W_OK); } catch { isSystem = true; }
+      try {
+        const bundleId = runCmd(`defaults read "${fullPath}/Contents/Info" CFBundleIdentifier 2>/dev/null`);
+        isSystem = bundleId.startsWith('com.apple.');
+      } catch { isSystem = false; }
       apps.push({
         name,
         path: fullPath,
@@ -666,61 +669,72 @@ ipcMain.handle('apps:scan', async () => {
 ipcMain.handle('brew:scan', async () => {
   const packages = [];
   try {
-    // Check if brew exists
     const brewPath = runCmd('which brew');
     if (!brewPath || brewPath.includes('not found')) return packages;
 
-    // Get all installed formulae with sizes
+    // Get all formulae in one shot
     const formulae = runCmd('brew list --formula -1 2>/dev/null', 15000);
-    if (formulae && !formulae.includes('ERROR')) {
+    if (formulae && formulae.length > 1) {
       const formulaeList = formulae.split('\n').filter(l => l.trim());
-      // Get all dependencies that are actually used
-      const usedBy = {};
-      for (const f of formulaeList) {
-        const deps = runCmd(`brew uses --installed ${f} 2>/dev/null`, 5000);
-        if (deps && deps.trim()) {
-          usedBy[f] = deps.trim().split('\n').map(d => d.trim()).filter(Boolean);
+
+      // brew leaves = top-level packages (NOT dependencies of anything)
+      // Everything NOT in leaves is a dependency → NOT orphan
+      const leavesOutput = runCmd('brew leaves 2>/dev/null', 10000);
+      const leaves = new Set((leavesOutput || '').split('\n').filter(l => l.trim()));
+
+      // Bulk size: get all cellar sizes at once
+      const cellarBase = runCmd('brew --cellar 2>/dev/null', 3000);
+      const duOutput = runCmd(`du -sk ${cellarBase}/*/ 2>/dev/null`, 30000);
+      const sizeMap = {};
+      if (duOutput) {
+        for (const line of duOutput.split('\n')) {
+          const m = line.match(/^(\d+)\t(.+)$/);
+          if (m) {
+            const pkg = m[2].split('/').filter(Boolean).pop();
+            sizeMap[pkg] = (parseInt(m[1]) || 0) * 1024;
+          }
         }
       }
+
       for (const f of formulaeList) {
-        const info = runCmd(`brew info ${f} --json=v2 2>/dev/null | head -1`, 5000);
-        let size = 0;
-        // Get installed size from cellar
-        const cellarPath = runCmd(`brew --cellar ${f} 2>/dev/null`, 3000);
-        if (cellarPath && fs.existsSync(cellarPath)) {
-          const sizeStr = runCmd(`du -sk "${cellarPath}" 2>/dev/null | awk '{print $1}'`, 5000);
-          size = (parseInt(sizeStr) || 0) * 1024;
-        }
-        const dependents = usedBy[f] || [];
+        const isLeaf = leaves.has(f);
         packages.push({
           name: f,
           type: 'formula',
-          size,
-          sizeFormatted: formatSize(size),
-          usedBy: dependents,
-          isOrphan: dependents.length === 0,
+          size: sizeMap[f] || 0,
+          sizeFormatted: formatSize(sizeMap[f] || 0),
+          usedBy: isLeaf ? [] : ['(dependencia)'],
+          isOrphan: false, // leaves are user-installed, deps are needed
+          isLeaf,
         });
       }
     }
 
-    // Get all installed casks
+    // Casks
     const casks = runCmd('brew list --cask -1 2>/dev/null', 10000);
-    if (casks && !casks.includes('ERROR')) {
+    if (casks && casks.length > 1) {
       const caskList = casks.split('\n').filter(l => l.trim());
-      for (const c of caskList) {
-        const caskroomPath = `/opt/homebrew/Caskroom/${c}`;
-        let size = 0;
-        if (fs.existsSync(caskroomPath)) {
-          const sizeStr = runCmd(`du -sk "${caskroomPath}" 2>/dev/null | awk '{print $1}'`, 5000);
-          size = (parseInt(sizeStr) || 0) * 1024;
+      // Bulk size for casks
+      const duCasks = runCmd('du -sk /opt/homebrew/Caskroom/*/ 2>/dev/null', 15000);
+      const caskSizeMap = {};
+      if (duCasks) {
+        for (const line of duCasks.split('\n')) {
+          const m = line.match(/^(\d+)\t(.+)$/);
+          if (m) {
+            const pkg = m[2].split('/').filter(Boolean).pop();
+            caskSizeMap[pkg] = (parseInt(m[1]) || 0) * 1024;
+          }
         }
+      }
+      for (const c of caskList) {
         packages.push({
           name: c,
           type: 'cask',
-          size,
-          sizeFormatted: formatSize(size),
+          size: caskSizeMap[c] || 0,
+          sizeFormatted: formatSize(caskSizeMap[c] || 0),
           usedBy: [],
-          isOrphan: false, // Casks are always user-installed
+          isOrphan: false,
+          isLeaf: true,
         });
       }
     }

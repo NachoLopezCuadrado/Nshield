@@ -21,7 +21,7 @@ export default function AppsPanel() {
   const [selectedBrew, setSelectedBrew] = useState(new Set());
   const [uninstallingBrew, setUninstallingBrew] = useState(false);
   const [brewSearch, setBrewSearch] = useState('');
-  const [brewFilter, setBrewFilter] = useState('all'); // 'all' | 'orphan' | 'formula' | 'cask'
+  const [brewFilter, setBrewFilter] = useState('all'); // 'all' | 'leaf' | 'dep' | 'formula' | 'cask'
 
   // ── Startup State ──
   const [startupItems, setStartupItems] = useState([]);
@@ -84,13 +84,12 @@ export default function AppsPanel() {
     try {
       const results = await window.macshield.brewScan();
       setBrewPkgs(results);
-      const orphans = results.filter(p => p.isOrphan).length;
+      const deps = results.filter(p => !p.isLeaf).length;
+      const leafs = results.filter(p => p.isLeaf).length;
       if (results.length > 0) {
         setToast({
-          type: orphans > 0 ? 'warning' : 'success',
-          message: orphans > 0
-            ? `⚠️ ${orphans} paquetes huérfanos (no usados por nada)`
-            : `✅ ${results.length} paquetes, todos utilizados`,
+          type: 'success',
+          message: `✅ ${results.length} paquetes (${leafs} principales, ${deps} dependencias)`,
         });
       }
     } catch (e) {
@@ -163,7 +162,8 @@ export default function AppsPanel() {
   );
 
   const filteredBrew = brewPkgs.filter(p => {
-    if (brewFilter === 'orphan' && !p.isOrphan) return false;
+    if (brewFilter === 'leaf' && !p.isLeaf) return false;
+    if (brewFilter === 'dep' && p.isLeaf) return false;
     if (brewFilter === 'formula' && p.type !== 'formula') return false;
     if (brewFilter === 'cask' && p.type !== 'cask') return false;
     if (brewSearch && !p.name.toLowerCase().includes(brewSearch.toLowerCase())) return false;
@@ -304,7 +304,8 @@ export default function AppsPanel() {
               <div className="brew-filters">
                 {[
                   { id: 'all', label: `Todos (${brewPkgs.length})` },
-                  { id: 'orphan', label: `🔴 Huérfanos (${brewPkgs.filter(p => p.isOrphan).length})` },
+                  { id: 'leaf', label: `📦 Principales (${brewPkgs.filter(p => p.isLeaf).length})` },
+                  { id: 'dep', label: `🔗 Dependencias (${brewPkgs.filter(p => !p.isLeaf).length})` },
                   { id: 'formula', label: `Fórmulas (${brewPkgs.filter(p => p.type === 'formula').length})` },
                   { id: 'cask', label: `Casks (${brewPkgs.filter(p => p.type === 'cask').length})` },
                 ].map(f => (
@@ -319,32 +320,32 @@ export default function AppsPanel() {
               <div className="cleanup-list">
                 {filteredBrew.map((pkg, i) => (
                   <div key={pkg.name}
-                    className={`cleanup-item ${selectedBrew.has(pkg.name) ? 'selected' : ''} ${pkg.isOrphan ? 'orphan-pkg' : ''}`}
+                    className={`cleanup-item ${selectedBrew.has(pkg.name) ? 'selected' : ''} ${!pkg.isLeaf ? 'dep-pkg' : ''}`}
                     onClick={() => toggleBrew(pkg.name)}
                     style={{ animationDelay: `${i * 0.02}s` }}>
                     <div className="cleanup-checkbox">
                       {selectedBrew.has(pkg.name) && <Check size={14} color="white" />}
                     </div>
                     <div className="cleanup-icon" style={{
-                      background: pkg.isOrphan ? 'rgba(239,68,68,0.1)' : pkg.type === 'cask' ? 'rgba(139,92,246,0.1)' : 'rgba(0,229,255,0.08)',
-                      color: pkg.isOrphan ? 'var(--accent-red)' : pkg.type === 'cask' ? '#a78bfa' : 'var(--accent-cyan)',
+                      background: !pkg.isLeaf ? 'rgba(245,158,11,0.1)' : pkg.type === 'cask' ? 'rgba(139,92,246,0.1)' : 'rgba(0,229,255,0.08)',
+                      color: !pkg.isLeaf ? 'var(--accent-orange)' : pkg.type === 'cask' ? '#a78bfa' : 'var(--accent-cyan)',
                     }}>
-                      {pkg.isOrphan ? <Unlink size={18} /> : pkg.type === 'cask' ? <Package size={18} /> : <Beer size={18} />}
+                      {!pkg.isLeaf ? <Link2 size={18} /> : pkg.type === 'cask' ? <Package size={18} /> : <Beer size={18} />}
                     </div>
                     <div className="cleanup-info">
                       <div className="cleanup-name">
                         {pkg.name}
                         <span className={`brew-type-badge ${pkg.type}`}>{pkg.type}</span>
-                        {pkg.isOrphan && <span className="brew-type-badge orphan">huérfano</span>}
+                        {!pkg.isLeaf && <span className="brew-type-badge dep">dependencia</span>}
                       </div>
                       <div className="cleanup-path">
-                        {pkg.usedBy.length > 0
-                          ? `Usado por: ${pkg.usedBy.slice(0, 3).join(', ')}${pkg.usedBy.length > 3 ? ` +${pkg.usedBy.length - 3} más` : ''}`
-                          : pkg.type === 'cask' ? 'Aplicación instalada via Homebrew' : 'No es dependencia de nada'}
+                        {!pkg.isLeaf
+                          ? 'Dependencia de otro paquete'
+                          : pkg.type === 'cask' ? 'Aplicación instalada via Homebrew' : 'Paquete instalado por el usuario'}
                       </div>
                     </div>
                     <div className="cleanup-size" style={{
-                      color: pkg.isOrphan ? 'var(--accent-red)' : 'var(--accent-cyan)',
+                      color: !pkg.isLeaf ? 'var(--accent-orange)' : 'var(--accent-cyan)',
                     }}>{pkg.sizeFormatted}</div>
                   </div>
                 ))}
