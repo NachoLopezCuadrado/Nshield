@@ -557,12 +557,19 @@ ipcMain.handle('optimizer:stats', async () => {
   const usedMem = (activePages + wiredPages + compressedPages) * pageSize;
   const memPercent = Math.round((usedMem / totalMem) * 100);
 
-  // Disk usage (df -H = base-10 GB to match Finder/macOS display)
-  const diskInfo = runCmd("df -H / | tail -1 | awk '{print $2, $3, $4, $5}'").split(' ');
-  const diskTotal = diskInfo[0] || '0';
-  const diskUsed = diskInfo[1] || '0';
-  const diskFree = diskInfo[2] || '0';
-  const diskPercent = parseInt(diskInfo[3]) || 0;
+  // Disk usage — APFS container (df only shows System volume, not real usage)
+  // diskutil apfs list gives the real container-level used/free matching "About This Mac"
+  const apfsInfo = runCmd('diskutil apfs list | head -20');
+  let diskTotal = '0', diskUsed = '0', diskFree = '0', diskPercent = 0;
+  const capMatch = apfsInfo.match(/Size \(Capacity Ceiling\):\s+([\d.]+)\s+\w+\s+\(([\d.]+)\s+GB\)/);
+  const usedMatch2 = apfsInfo.match(/Capacity In Use By Volumes:\s+([\d.]+)\s+\w+\s+\(([\d.]+)\s+GB\)\s+\(([\d.]+)% used\)/);
+  const freeMatch2 = apfsInfo.match(/Capacity Not Allocated:\s+([\d.]+)\s+\w+\s+\(([\d.]+)\s+GB\)/);
+  if (capMatch && usedMatch2 && freeMatch2) {
+    diskTotal = capMatch[2] + ' GB';
+    diskUsed = usedMatch2[2] + ' GB';
+    diskFree = freeMatch2[2] + ' GB';
+    diskPercent = Math.round(parseFloat(usedMatch2[3]));
+  }
 
   // Top processes by memory (macOS-compatible: ps -eo with -r flag for sorting)
   // Get more than needed so we can filter out ourselves
