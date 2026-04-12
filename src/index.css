@@ -1128,6 +1128,69 @@ body {
   opacity: 0.5;
 }
 
+/* ── Brew Filters ── */
+.brew-filters {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0 12px;
+  flex-wrap: wrap;
+}
+
+.brew-filter-btn {
+  padding: 5px 12px;
+  border-radius: 20px;
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.brew-filter-btn:hover {
+  border-color: var(--accent-cyan);
+  color: var(--text-primary);
+}
+
+.brew-filter-btn.active {
+  background: rgba(0, 229, 255, 0.1);
+  border-color: var(--accent-cyan);
+  color: var(--accent-cyan);
+}
+
+.brew-type-badge {
+  display: inline-block;
+  font-size: 9px;
+  padding: 1px 5px;
+  border-radius: 8px;
+  margin-left: 6px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  vertical-align: middle;
+}
+
+.brew-type-badge.formula {
+  background: rgba(0, 229, 255, 0.1);
+  color: var(--accent-cyan);
+}
+
+.brew-type-badge.cask {
+  background: rgba(139, 92, 246, 0.1);
+  color: #a78bfa;
+}
+
+.brew-type-badge.orphan {
+  background: rgba(239, 68, 68, 0.12);
+  color: var(--accent-red);
+}
+
+.orphan-pkg {
+  border-left: 3px solid var(--accent-red) !important;
+}
+
 /* ── Startup Items ── */
 .startup-item {
   display: flex;

@@ -627,17 +627,18 @@ ipcMain.handle('optimizer:run', async (_, action) => {
 ipcMain.handle('apps:scan', async () => {
   const apps = [];
   try {
-    // Single bulk command for ALL app sizes at once (instant vs 30s+ loop)
-    const duOutput = runCmd('du -sk /Applications/*.app 2>/dev/null', 30000);
+    // Use find to handle spaces in app names correctly
+    const duOutput = runCmd('find /Applications -maxdepth 1 -name "*.app" -exec du -sk {} \\;', 30000);
+    if (!duOutput || duOutput.includes('ERROR') || duOutput.includes('No such')) return apps;
     const lines = duOutput.split('\n').filter(l => l.trim());
     for (const line of lines) {
       const match = line.match(/^(\d+)\t(.+)$/);
       if (!match) continue;
       const sizeKB = parseInt(match[1]) || 0;
-      const fullPath = match[2];
+      const fullPath = match[2].trim();
+      if (!fullPath.endsWith('.app')) continue;
       const name = path.basename(fullPath, '.app');
       const sizeBytes = sizeKB * 1024;
-      // Check if writable (system app detection)
       let isSystem = false;
       try {
         fs.accessSync(fullPath, fs.constants.W_OK);
@@ -653,9 +654,89 @@ ipcMain.handle('apps:scan', async () => {
       });
     }
   } catch (e) { /* ignore */ }
-  // Sort by size descending
   apps.sort((a, b) => b.size - a.size);
   return apps;
+});
+
+// ─── IPC: BREW SCAN ───
+ipcMain.handle('brew:scan', async () => {
+  const packages = [];
+  try {
+    // Check if brew exists
+    const brewPath = runCmd('which brew');
+    if (!brewPath || brewPath.includes('not found')) return packages;
+
+    // Get all installed formulae with sizes
+    const formulae = runCmd('brew list --formula -1 2>/dev/null', 15000);
+    if (formulae && !formulae.includes('ERROR')) {
+      const formulaeList = formulae.split('\n').filter(l => l.trim());
+      // Get all dependencies that are actually used
+      const usedBy = {};
+      for (const f of formulaeList) {
+        const deps = runCmd(`brew uses --installed ${f} 2>/dev/null`, 5000);
+        if (deps && deps.trim()) {
+          usedBy[f] = deps.trim().split('\n').map(d => d.trim()).filter(Boolean);
+        }
+      }
+      for (const f of formulaeList) {
+        const info = runCmd(`brew info ${f} --json=v2 2>/dev/null | head -1`, 5000);
+        let size = 0;
+        // Get installed size from cellar
+        const cellarPath = runCmd(`brew --cellar ${f} 2>/dev/null`, 3000);
+        if (cellarPath && fs.existsSync(cellarPath)) {
+          const sizeStr = runCmd(`du -sk "${cellarPath}" 2>/dev/null | awk '{print $1}'`, 5000);
+          size = (parseInt(sizeStr) || 0) * 1024;
+        }
+        const dependents = usedBy[f] || [];
+        packages.push({
+          name: f,
+          type: 'formula',
+          size,
+          sizeFormatted: formatSize(size),
+          usedBy: dependents,
+          isOrphan: dependents.length === 0,
+        });
+      }
+    }
+
+    // Get all installed casks
+    const casks = runCmd('brew list --cask -1 2>/dev/null', 10000);
+    if (casks && !casks.includes('ERROR')) {
+      const caskList = casks.split('\n').filter(l => l.trim());
+      for (const c of caskList) {
+        const caskroomPath = `/opt/homebrew/Caskroom/${c}`;
+        let size = 0;
+        if (fs.existsSync(caskroomPath)) {
+          const sizeStr = runCmd(`du -sk "${caskroomPath}" 2>/dev/null | awk '{print $1}'`, 5000);
+          size = (parseInt(sizeStr) || 0) * 1024;
+        }
+        packages.push({
+          name: c,
+          type: 'cask',
+          size,
+          sizeFormatted: formatSize(size),
+          usedBy: [],
+          isOrphan: false, // Casks are always user-installed
+        });
+      }
+    }
+  } catch (e) { /* ignore */ }
+  packages.sort((a, b) => b.size - a.size);
+  return packages;
+});
+
+// ─── IPC: BREW UNINSTALL ───
+ipcMain.handle('brew:uninstall', async (_, pkgNames) => {
+  const results = [];
+  for (const pkg of pkgNames) {
+    try {
+      const output = runCmd(`brew uninstall --force ${pkg} 2>&1`, 30000);
+      results.push({ name: pkg, success: !output.includes('Error'), message: output });
+    } catch (e) {
+      results.push({ name: pkg, success: false, message: e.message });
+    }
+  }
+  return results;
 });
 
 // ─── IPC: APPS UNINSTALL ───

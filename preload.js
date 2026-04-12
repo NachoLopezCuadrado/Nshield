@@ -17,6 +17,10 @@ contextBridge.exposeInMainWorld('macshield', {
   appsScan: () => ipcRenderer.invoke('apps:scan'),
   appsUninstall: (appPaths) => ipcRenderer.invoke('apps:uninstall', appPaths),
 
+  // Brew
+  brewScan: () => ipcRenderer.invoke('brew:scan'),
+  brewUninstall: (pkgNames) => ipcRenderer.invoke('brew:uninstall', pkgNames),
+
   // Startup
   startupScan: () => ipcRenderer.invoke('startup:scan'),
   startupToggle: (itemPath, enable) => ipcRenderer.invoke('startup:toggle', itemPath, enable),
