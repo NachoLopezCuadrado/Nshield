@@ -1,0 +1,55 @@
+{
+  "name": "nshield",
+  "version": "1.0.0",
+  "description": "N Shield — Seguridad, Limpieza y Optimización para macOS",
+  "main": "main.js",
+  "scripts": {
+    "dev": "concurrently \"vite\" \"wait-on http://localhost:5173 && electron .\"",
+    "build": "vite build",
+    "app:build": "vite build && electron-builder --mac",
+    "app:dev": "NODE_ENV=development electron ."
+  },
+  "author": "Nacho",
+  "license": "MIT",
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.2",
+    "electron": "^33.4.0",
+    "electron-builder": "^26.0.12",
+    "vite": "^6.3.1",
+    "wait-on": "^8.0.3"
+  },
+  "dependencies": {
+    "lucide-react": "^0.474.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "build": {
+    "appId": "com.nshield.app",
+    "productName": "N Shield",
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": ["arm64"]
+        }
+      ],
+      "category": "public.app-category.utilities",
+      "icon": "assets/icon.icns"
+    },
+    "dmg": {
+      "title": "N Shield",
+      "backgroundColor": "#0a0a0f"
+    },
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "build/**/*",
+      "assets/**/*"
+    ]
+  }
+}

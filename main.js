@@ -1,0 +1,591 @@
+const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const path = require('path');
+const { execSync, exec } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+
+let mainWindow;
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1120,
+    height: 760,
+    minWidth: 900,
+    minHeight: 600,
+    titleBarStyle: 'hiddenInset',
+    trafficLightPosition: { x: 16, y: 16 },
+    backgroundColor: '#0a0a0f',
+    vibrancy: 'under-window',
+    visualEffectState: 'active',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+    show: false,
+  });
+
+  // Dev or production
+  const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
+  if (isDev) {
+    mainWindow.loadURL('http://localhost:5173');
+  } else {
+    mainWindow.loadFile(path.join(__dirname, 'build', 'index.html'));
+  }
+
+  mainWindow.once('ready-to-show', () => {
+    mainWindow.show();
+  });
+}
+
+// ─── Helper: run shell command safely ───
+function runCmd(cmd, timeout = 10000) {
+  try {
+    return execSync(cmd, {
+      encoding: 'utf-8',
+      timeout,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    }).trim();
+  } catch (e) {
+    return e.stderr ? e.stderr.trim() : e.message;
+  }
+}
+
+function runSudo(cmd) {
+  try {
+    return execSync(`osascript -e 'do shell script "${cmd.replace(/"/g, '\\"')}" with administrator privileges'`, {
+      encoding: 'utf-8',
+      timeout: 30000,
+    }).trim();
+  } catch (e) {
+    return `ERROR: ${e.message}`;
+  }
+}
+
+// ─── IPC: SECURITY SCAN ───
+ipcMain.handle('shield:scan', async () => {
+  const FW = '/usr/libexec/ApplicationFirewall/socketfilterfw';
+  const home = os.homedir();
+
+  const checks = [];
+
+  // 1. FileVault
+  const fv = runCmd('fdesetup status');
+  checks.push({
+    id: 'filevault',
+    name: 'FileVault (Cifrado de disco)',
+    category: 'critical',
+    pass: fv.includes('On'),
+    detail: fv,
+    fixable: false,
+  });
+
+  // 2. SIP
+  const sip = runCmd('csrutil status');
+  checks.push({
+    id: 'sip',
+    name: 'System Integrity Protection',
+    category: 'critical',
+    pass: sip.includes('enabled'),
+    detail: sip,
+    fixable: false,
+  });
+
+  // 3. Gatekeeper
+  const gk = runCmd('spctl --status');
+  checks.push({
+    id: 'gatekeeper',
+    name: 'Gatekeeper',
+    category: 'critical',
+    pass: gk.includes('enabled'),
+    detail: gk,
+    fixable: false,
+  });
+
+  // 4. Firewall
+  const fw = runCmd(`${FW} --getglobalstate`);
+  checks.push({
+    id: 'firewall',
+    name: 'Firewall activo',
+    category: 'critical',
+    pass: fw.includes('enabled'),
+    detail: fw,
+    fixable: true,
+    fixCmd: `${FW} --setglobalstate on`,
+  });
+
+  // 5. Stealth Mode
+  const stealth = runCmd(`${FW} --getstealthmode`);
+  const stealthOn = stealth.toLowerCase().includes('enabled') || stealth.toLowerCase().includes('on');
+  checks.push({
+    id: 'stealth',
+    name: 'Firewall Stealth Mode',
+    category: 'high',
+    pass: stealthOn,
+    detail: stealth,
+    fixable: !stealthOn,
+    fixCmd: `${FW} --setstealthmode on`,
+  });
+
+  // 6. Find My Mac
+  const fmm = runCmd('defaults read /Library/Preferences/com.apple.FindMyMac FMMEnabled 2>/dev/null || echo "0"');
+  checks.push({
+    id: 'findmy',
+    name: 'Find My Mac',
+    category: 'high',
+    pass: fmm.includes('1'),
+    detail: fmm === '1' ? 'Activado' : 'Desactivado',
+    fixable: false,
+  });
+
+  // 7. Auto-login OFF
+  const autoLogin = runCmd('defaults read /Library/Preferences/com.apple.loginwindow autoLoginUser 2>&1 || echo "__NOT_SET__"');
+  const autoLoginOff = autoLogin.includes('does not exist') || autoLogin.includes('__NOT_SET__') || autoLogin.includes('Command failed') || autoLogin.includes('not exist');
+  checks.push({
+    id: 'autologin',
+    name: 'Auto-login desactivado',
+    category: 'high',
+    pass: autoLoginOff,
+    detail: autoLoginOff ? 'Desactivado (correcto)' : `Auto-login activo: ${autoLogin}`,
+    fixable: !autoLoginOff,
+    fixCmd: 'defaults delete /Library/Preferences/com.apple.loginwindow autoLoginUser',
+  });
+
+  // 8. DNS seguro
+  const dns = runCmd('networksetup -getdnsservers Wi-Fi 2>/dev/null || echo "No Wi-Fi"');
+  const dnsFirst = dns.split('\n')[0];
+  const secureDns = ['1.1.1.1', '8.8.8.8', '9.9.9.9'].includes(dnsFirst);
+  checks.push({
+    id: 'dns',
+    name: 'DNS seguro configurado',
+    category: 'medium',
+    pass: secureDns,
+    detail: `DNS primario: ${dnsFirst}`,
+    fixable: true,
+    fixCmd: 'networksetup -setdnsservers Wi-Fi 1.1.1.1 1.0.0.1 2606:4700:4700::1111 2606:4700:4700::1001',
+  });
+
+  // 9. Remote Management OFF
+  const ard = runCmd('launchctl list com.apple.RemoteDesktop.agent 2>&1');
+  checks.push({
+    id: 'remotemgmt',
+    name: 'Remote Management desactivado',
+    category: 'high',
+    pass: ard.includes('Could not find'),
+    detail: ard.includes('Could not find') ? 'Desactivado' : 'Activo — riesgo de acceso remoto',
+    fixable: false,
+  });
+
+  // 10. SSH config hardened
+  const sshConfig = fs.existsSync(path.join(home, '.ssh', 'config'));
+  let sshHardened = false;
+  if (sshConfig) {
+    const content = fs.readFileSync(path.join(home, '.ssh', 'config'), 'utf-8');
+    sshHardened = content.includes('KexAlgorithms') || content.includes('ForwardAgent no');
+  }
+  checks.push({
+    id: 'ssh',
+    name: 'SSH config hardened',
+    category: 'medium',
+    pass: sshHardened,
+    detail: sshHardened ? 'Config con restricciones de seguridad' : sshConfig ? 'Config sin hardening' : 'No existe ~/.ssh/config',
+    fixable: false,
+  });
+
+  // 11. Auto-updates
+  const autoUpdates = runCmd('defaults read /Library/Preferences/com.apple.SoftwareUpdate AutomaticCheckEnabled 2>/dev/null || echo "0"');
+  checks.push({
+    id: 'autoupdates',
+    name: 'Actualizaciones automáticas',
+    category: 'medium',
+    pass: autoUpdates.includes('1'),
+    detail: autoUpdates.includes('1') ? 'Activadas' : 'Desactivadas',
+    fixable: true,
+    fixCmd: 'defaults write /Library/Preferences/com.apple.SoftwareUpdate AutomaticCheckEnabled -bool true',
+  });
+
+  // 12. Password on wake
+  const passWake = runCmd('defaults read com.apple.screensaver askForPassword 2>/dev/null || echo "0"');
+  checks.push({
+    id: 'passwake',
+    name: 'Password on wake inmediato',
+    category: 'high',
+    pass: passWake.includes('1'),
+    detail: passWake.includes('1') ? 'Activado' : 'Desactivado',
+    fixable: true,
+    fixCmd: 'defaults write com.apple.screensaver askForPassword -int 1 && defaults write com.apple.screensaver askForPasswordDelay -int 0',
+  });
+
+  // 13. TeamViewer check
+  const tvExists = fs.existsSync('/Applications/TeamViewer.app');
+  checks.push({
+    id: 'teamviewer',
+    name: 'TeamViewer no instalado',
+    category: 'critical',
+    pass: !tvExists,
+    detail: tvExists ? '⚠️ TeamViewer encontrado' : 'No encontrado',
+    fixable: false,
+  });
+
+  // 14. Open ports
+  const ports = runCmd('lsof -iTCP -sTCP:LISTEN -nP 2>/dev/null | grep -v "^COMMAND" | awk \'{print $1, $9}\' | sort -u | head -15');
+  checks.push({
+    id: 'ports',
+    name: 'Puertos abiertos revisados',
+    category: 'info',
+    pass: true,
+    detail: ports || 'No se detectaron puertos abiertos',
+    fixable: false,
+  });
+
+  // 15. Screen lock
+  const lockDelay = runCmd('defaults read com.apple.screensaver askForPasswordDelay 2>/dev/null || echo "999"');
+  checks.push({
+    id: 'lockdelay',
+    name: 'Bloqueo de pantalla sin delay',
+    category: 'medium',
+    pass: parseInt(lockDelay) === 0,
+    detail: parseInt(lockDelay) === 0 ? 'Inmediato (0 seg)' : `Delay: ${lockDelay} seg`,
+    fixable: true,
+    fixCmd: 'defaults write com.apple.screensaver askForPasswordDelay -int 0',
+  });
+
+  return checks;
+});
+
+// ─── IPC: SECURITY FIX ───
+ipcMain.handle('shield:fix', async (_, fixCmd) => {
+  try {
+    const result = runSudo(fixCmd);
+    return { success: !result.startsWith('ERROR'), message: result };
+  } catch (e) {
+    return { success: false, message: e.message };
+  }
+});
+
+// ─── IPC: CLEANUP SCAN ───
+ipcMain.handle('cleanup:scan', async () => {
+  const home = os.homedir();
+  const categories = [];
+
+  const getSize = (dir) => {
+    try {
+      if (!fs.existsSync(dir)) return 0;
+      const result = runCmd(`du -sk "${dir}" 2>/dev/null | awk '{print $1}'`);
+      return parseInt(result) * 1024 || 0;
+    } catch {
+      return 0;
+    }
+  };
+
+  const formatSize = (bytes) => {
+    if (bytes === 0) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+  };
+
+  // 1. User Caches
+  const cacheDir = path.join(home, 'Library', 'Caches');
+  const cacheSize = getSize(cacheDir);
+  categories.push({
+    id: 'caches',
+    name: 'Cachés de Usuario',
+    icon: 'archive',
+    path: cacheDir,
+    size: cacheSize,
+    sizeFormatted: formatSize(cacheSize),
+    selected: true,
+  });
+
+  // 2. System Logs
+  const logsDir = path.join(home, 'Library', 'Logs');
+  const logsSize = getSize(logsDir);
+  categories.push({
+    id: 'logs',
+    name: 'Logs del Sistema',
+    icon: 'file-text',
+    path: logsDir,
+    size: logsSize,
+    sizeFormatted: formatSize(logsSize),
+    selected: true,
+  });
+
+  // 3. Brew Cache
+  const brewCache = runCmd('brew --cache 2>/dev/null || echo ""');
+  const brewSize = brewCache ? getSize(brewCache) : 0;
+  categories.push({
+    id: 'brew',
+    name: 'Homebrew Cache',
+    icon: 'beer',
+    path: brewCache,
+    size: brewSize,
+    sizeFormatted: formatSize(brewSize),
+    selected: true,
+    cleanCmd: 'brew cleanup --prune=all -s',
+  });
+
+  // 4. Xcode DerivedData
+  const xcodeDir = path.join(home, 'Library', 'Developer', 'Xcode', 'DerivedData');
+  const xcodeSize = getSize(xcodeDir);
+  categories.push({
+    id: 'xcode',
+    name: 'Xcode DerivedData',
+    icon: 'code',
+    path: xcodeDir,
+    size: xcodeSize,
+    sizeFormatted: formatSize(xcodeSize),
+    selected: xcodeSize > 0,
+  });
+
+  // 5. npm Cache
+  const npmDir = path.join(home, '.npm', '_cacache');
+  const npmSize = getSize(npmDir);
+  categories.push({
+    id: 'npm',
+    name: 'npm Cache',
+    icon: 'package',
+    path: npmDir,
+    size: npmSize,
+    sizeFormatted: formatSize(npmSize),
+    selected: true,
+    cleanCmd: 'npm cache clean --force',
+  });
+
+  // 6. Docker
+  let dockerSize = 0;
+  const dockerData = path.join(home, 'Library', 'Containers', 'com.docker.docker', 'Data');
+  dockerSize = getSize(dockerData);
+  categories.push({
+    id: 'docker',
+    name: 'Docker (imágenes paradas)',
+    icon: 'container',
+    path: dockerData,
+    size: dockerSize,
+    sizeFormatted: formatSize(dockerSize),
+    selected: false,
+    cleanCmd: 'docker system prune -af 2>/dev/null || echo "Docker no disponible"',
+  });
+
+  // 7. Trash
+  const trashDir = path.join(home, '.Trash');
+  const trashSize = getSize(trashDir);
+  categories.push({
+    id: 'trash',
+    name: 'Papelera',
+    icon: 'trash-2',
+    path: trashDir,
+    size: trashSize,
+    sizeFormatted: formatSize(trashSize),
+    selected: true,
+  });
+
+  // 8. Downloads .dmg/.pkg/.zip
+  const dlDir = path.join(home, 'Downloads');
+  const dlOld = runCmd(`find "${dlDir}" -maxdepth 1 \\( -name "*.dmg" -o -name "*.pkg" -o -name "*.zip" \\) -mtime +30 2>/dev/null | wc -l`);
+  const dlSize = parseInt(runCmd(`find "${dlDir}" -maxdepth 1 \\( -name "*.dmg" -o -name "*.pkg" -o -name "*.zip" \\) -mtime +30 -exec du -ck {} + 2>/dev/null | tail -1 | awk '{print $1}'`) || '0') * 1024;
+  categories.push({
+    id: 'downloads',
+    name: `Downloads antiguos (${dlOld.trim()} archivos)`,
+    icon: 'download',
+    path: dlDir,
+    size: dlSize,
+    sizeFormatted: formatSize(dlSize),
+    selected: false,
+    cleanCmd: `find "${dlDir}" -maxdepth 1 \\( -name "*.dmg" -o -name "*.pkg" -o -name "*.zip" \\) -mtime +30 -delete`,
+  });
+
+  // 9. DS_Store files
+  const dsCount = runCmd(`find "${home}" -name .DS_Store -maxdepth 5 2>/dev/null | wc -l`);
+  categories.push({
+    id: 'dsstore',
+    name: `.DS_Store (${dsCount.trim()} archivos)`,
+    icon: 'file-x',
+    path: home,
+    size: parseInt(dsCount) * 4096,
+    sizeFormatted: formatSize(parseInt(dsCount) * 4096),
+    selected: true,
+    cleanCmd: `find "${home}" -name .DS_Store -maxdepth 5 -delete 2>/dev/null`,
+  });
+
+  // 10. Mail Downloads
+  const mailDir = path.join(home, 'Library', 'Mail', 'Downloads');
+  const mailSize = getSize(mailDir);
+  categories.push({
+    id: 'mail',
+    name: 'Mail Attachments Cache',
+    icon: 'mail',
+    path: mailDir,
+    size: mailSize,
+    sizeFormatted: formatSize(mailSize),
+    selected: true,
+  });
+
+  return categories;
+});
+
+// ─── IPC: CLEANUP EXECUTE ───
+ipcMain.handle('cleanup:clean', async (_, selectedIds) => {
+  const home = os.homedir();
+  const results = [];
+
+  for (const id of selectedIds) {
+    try {
+      switch (id) {
+        case 'caches':
+          runCmd(`rm -rf "${home}/Library/Caches/"* 2>/dev/null`);
+          results.push({ id, success: true });
+          break;
+        case 'logs':
+          runCmd(`rm -rf "${home}/Library/Logs/"* 2>/dev/null`);
+          results.push({ id, success: true });
+          break;
+        case 'brew':
+          runCmd('brew cleanup --prune=all -s 2>/dev/null');
+          results.push({ id, success: true });
+          break;
+        case 'xcode':
+          runCmd(`rm -rf "${home}/Library/Developer/Xcode/DerivedData/"* 2>/dev/null`);
+          results.push({ id, success: true });
+          break;
+        case 'npm':
+          runCmd('npm cache clean --force 2>/dev/null');
+          results.push({ id, success: true });
+          break;
+        case 'docker':
+          runCmd('docker system prune -af 2>/dev/null');
+          results.push({ id, success: true });
+          break;
+        case 'trash':
+          runCmd(`rm -rf "${home}/.Trash/"* 2>/dev/null`);
+          results.push({ id, success: true });
+          break;
+        case 'downloads':
+          runCmd(`find "${home}/Downloads" -maxdepth 1 \\( -name "*.dmg" -o -name "*.pkg" -o -name "*.zip" \\) -mtime +30 -delete 2>/dev/null`);
+          results.push({ id, success: true });
+          break;
+        case 'dsstore':
+          runCmd(`find "${home}" -name .DS_Store -maxdepth 5 -delete 2>/dev/null`);
+          results.push({ id, success: true });
+          break;
+        case 'mail':
+          runCmd(`rm -rf "${home}/Library/Mail/Downloads/"* 2>/dev/null`);
+          results.push({ id, success: true });
+          break;
+        default:
+          results.push({ id, success: false });
+      }
+    } catch (e) {
+      results.push({ id, success: false, error: e.message });
+    }
+  }
+
+  return results;
+});
+
+// ─── IPC: OPTIMIZER STATS ───
+ipcMain.handle('optimizer:stats', async () => {
+  const cpuModel = runCmd('sysctl -n machdep.cpu.brand_string 2>/dev/null || echo "Apple Silicon"');
+  const totalMem = parseInt(runCmd('sysctl -n hw.memsize 2>/dev/null || echo "0"'));
+  const vmStat = runCmd('vm_stat');
+
+  // Parse vm_stat
+  const pageSize = 16384; // Apple Silicon page size
+  const freeMatch = vmStat.match(/Pages free:\s+(\d+)/);
+  const activeMatch = vmStat.match(/Pages active:\s+(\d+)/);
+  const inactiveMatch = vmStat.match(/Pages inactive:\s+(\d+)/);
+  const wiredMatch = vmStat.match(/Pages wired down:\s+(\d+)/);
+  const compressedMatch = vmStat.match(/Pages occupied by compressor:\s+(\d+)/);
+
+  const freePages = freeMatch ? parseInt(freeMatch[1]) : 0;
+  const activePages = activeMatch ? parseInt(activeMatch[1]) : 0;
+  const inactivePages = inactiveMatch ? parseInt(inactiveMatch[1]) : 0;
+  const wiredPages = wiredMatch ? parseInt(wiredMatch[1]) : 0;
+  const compressedPages = compressedMatch ? parseInt(compressedMatch[1]) : 0;
+
+  const usedMem = (activePages + wiredPages + compressedPages) * pageSize;
+  const memPercent = Math.round((usedMem / totalMem) * 100);
+
+  // Disk usage
+  const diskInfo = runCmd("df -H / | tail -1 | awk '{print $2, $3, $4, $5}'").split(' ');
+  const diskTotal = diskInfo[0] || '0';
+  const diskUsed = diskInfo[1] || '0';
+  const diskFree = diskInfo[2] || '0';
+  const diskPercent = parseInt(diskInfo[3]) || 0;
+
+  // Top processes by memory
+  const topProcs = runCmd('ps aux --sort=-%mem | head -6 | tail -5');
+  const processes = topProcs.split('\n').map(line => {
+    const parts = line.trim().split(/\s+/);
+    return {
+      user: parts[0],
+      pid: parts[1],
+      cpu: parseFloat(parts[2]),
+      mem: parseFloat(parts[3]),
+      name: parts.slice(10).join(' '),
+    };
+  }).filter(p => p.name);
+
+  // Uptime
+  const uptime = runCmd('uptime');
+
+  // macOS version
+  const macosVersion = runCmd('sw_vers -productVersion');
+  const macosName = runCmd('sw_vers -productName');
+
+  return {
+    cpu: cpuModel,
+    totalMem,
+    usedMem,
+    memPercent,
+    disk: { total: diskTotal, used: diskUsed, free: diskFree, percent: diskPercent },
+    processes,
+    uptime: uptime.trim(),
+    macos: `${macosName} ${macosVersion}`,
+  };
+});
+
+// ─── IPC: OPTIMIZER RUN ───
+ipcMain.handle('optimizer:run', async (_, action) => {
+  try {
+    switch (action) {
+      case 'flush-dns':
+        runSudo('dscacheutil -flushcache && killall -HUP mDNSResponder');
+        return { success: true, message: 'DNS cache flushed' };
+      case 'purge-ram':
+        runSudo('purge');
+        return { success: true, message: 'RAM liberada' };
+      case 'rebuild-spotlight':
+        runSudo('mdutil -E /');
+        return { success: true, message: 'Spotlight rebuild iniciado' };
+      case 'rebuild-launchservices':
+        runCmd('/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -kill -r -domain local -domain system -domain user');
+        return { success: true, message: 'Launch Services rebuilt' };
+      case 'speed-dock':
+        runCmd('defaults write com.apple.dock autohide-delay -float 0 && defaults write com.apple.dock autohide-time-modifier -float 0.3 && killall Dock');
+        return { success: true, message: 'Dock optimizado' };
+      case 'speed-animations':
+        runCmd('defaults write NSGlobalDomain NSWindowResizeTime -float 0.1');
+        return { success: true, message: 'Animaciones aceleradas' };
+      case 'disable-dashboard':
+        runCmd('defaults write com.apple.dashboard mcx-disabled -bool true && killall Dock 2>/dev/null');
+        return { success: true, message: 'Dashboard desactivado' };
+      default:
+        return { success: false, message: 'Acción desconocida' };
+    }
+  } catch (e) {
+    return { success: false, message: e.message };
+  }
+});
+
+// ─── APP LIFECYCLE ───
+app.whenReady().then(createWindow);
+
+app.on('window-all-closed', () => {
+  app.quit();
+});
+
+app.on('activate', () => {
+  if (BrowserWindow.getAllWindows().length === 0) createWindow();
+});
