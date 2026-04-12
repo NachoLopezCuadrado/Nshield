@@ -166,13 +166,15 @@ ipcMain.handle('shield:scan', async () => {
   });
 
   // 9. Remote Management OFF
-  const ard = runCmd('launchctl list com.apple.RemoteDesktop.agent 2>&1');
+  // launchctl always loads the ARD agent on macOS — check if the process is actually running
+  const ardProcess = runCmd('pgrep -x ARDAgent 2>/dev/null || echo "NOT_RUNNING"');
+  const ardOff = ardProcess.includes('NOT_RUNNING');
   checks.push({
     id: 'remotemgmt',
     name: 'Remote Management desactivado',
     category: 'high',
-    pass: ard.includes('Could not find'),
-    detail: ard.includes('Could not find') ? 'Desactivado' : 'Activo — riesgo de acceso remoto',
+    pass: ardOff,
+    detail: ardOff ? 'Desactivado (proceso no activo)' : 'ARDAgent en ejecución — riesgo de acceso remoto',
     fixable: false,
   });
 
