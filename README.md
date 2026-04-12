@@ -81,17 +81,33 @@ npm run app:build
 
 ## Screenshots
 
+### 🔒 Security Scanner
+> 15 checks with severity levels (Critical, High, Medium, Info) and a global security score
+
 <p align="center">
-  <em>Screenshots coming soon — run the app locally to see the full UI</em>
+  <img src="docs/security.png" alt="Security Scanner" width="900" />
 </p>
 
-<!-- 
-TODO: Add screenshots
-![Security Panel](docs/security.png)
-![Cleanup Panel](docs/cleanup.png)
-![Apps Panel](docs/apps.png)
-![Optimizer Panel](docs/optimizer.png)
--->
+### 🧹 Disk Cleanup
+> 10 cleanup categories with selectable items and real-time size detection
+
+<p align="center">
+  <img src="docs/cleanup.png" alt="Disk Cleanup" width="900" />
+</p>
+
+### 📦 Application Manager
+> Uninstall apps, manage Homebrew packages, and control startup items
+
+<p align="center">
+  <img src="docs/apps.png" alt="Application Manager" width="900" />
+</p>
+
+### 🚀 System Optimizer
+> Real-time RAM, APFS disk usage, top processes, and one-click optimizations
+
+<p align="center">
+  <img src="docs/optimizer.png" alt="System Optimizer" width="900" />
+</p>
 
 ---
 
