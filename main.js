@@ -628,8 +628,8 @@ ipcMain.handle('apps:scan', async () => {
   const apps = [];
   try {
     // Use find to handle spaces in app names correctly
-    const duOutput = runCmd('find /Applications -maxdepth 1 -name "*.app" -exec du -sk {} \\;', 30000);
-    if (!duOutput || duOutput.includes('ERROR') || duOutput.includes('No such')) return apps;
+    const duOutput = runCmd('find /Applications -maxdepth 1 -name "*.app" -exec du -sk {} +', 30000);
+    if (!duOutput || duOutput.length < 5) return apps;
     const lines = duOutput.split('\n').filter(l => l.trim());
     for (const line of lines) {
       const match = line.match(/^(\d+)\t(.+)$/);
