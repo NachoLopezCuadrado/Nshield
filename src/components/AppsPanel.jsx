@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import {
   Search, Trash2, Check, Package, Power, PowerOff,
   AlertTriangle, ToggleLeft, ToggleRight, Loader, X,
-  Beer, Link2, Unlink
+  Beer, Link2, Unlink, Sparkles
 } from 'lucide-react';
 
 export default function AppsPanel() {
@@ -22,6 +22,7 @@ export default function AppsPanel() {
   const [uninstallingBrew, setUninstallingBrew] = useState(false);
   const [brewSearch, setBrewSearch] = useState('');
   const [brewFilter, setBrewFilter] = useState('all'); // 'all' | 'leaf' | 'dep' | 'formula' | 'cask'
+  const [cleaningBrew, setCleaningBrew] = useState(false);
 
   // ── Startup State ──
   const [startupItems, setStartupItems] = useState([]);
@@ -122,6 +123,20 @@ export default function AppsPanel() {
       setToast({ type: 'error', message: `Error: ${e.message}` });
     }
     setUninstallingBrew(false);
+  };
+
+  const brewCleanup = async () => {
+    if (!confirm('¿Optimizar Homebrew?\n\n• Eliminar dependencias huérfanas (autoremove)\n• Limpiar versiones antiguas y caché (cleanup)')) return;
+    setCleaningBrew(true);
+    setToast(null);
+    try {
+      const result = await window.macshield.brewCleanup();
+      setToast({ type: result.success ? 'success' : 'error', message: result.success ? '✅ ' + result.message : '❌ ' + result.message });
+      if (result.success) setTimeout(scanBrew, 2000);
+    } catch (e) {
+      setToast({ type: 'error', message: `Error: ${e.message}` });
+    }
+    setCleaningBrew(false);
   };
 
   // ── Startup Functions ──
@@ -289,6 +304,13 @@ export default function AppsPanel() {
                 Desinstalar ({selectedBrew.size})
               </button>
             )}
+            <button className="btn-scan" style={{
+              background: 'linear-gradient(135deg, #8b5cf6, #7c3aed)',
+              color: 'white', boxShadow: '0 0 20px rgba(139,92,246,0.2)',
+            }} onClick={brewCleanup} disabled={cleaningBrew || scanningBrew}>
+              {cleaningBrew ? <span className="spinner" /> : <Sparkles size={16} />}
+              {cleaningBrew ? 'Optimizando...' : 'Optimizar Brew'}
+            </button>
           </div>
 
           {brewPkgs.length > 0 && (

@@ -757,6 +757,28 @@ ipcMain.handle('brew:uninstall', async (_, pkgNames) => {
   return results;
 });
 
+// ─── IPC: BREW CLEANUP (autoremove + cleanup) ───
+ipcMain.handle('brew:cleanup', async () => {
+  const steps = [];
+  try {
+    // 1. Remove unused dependencies
+    const autoremove = runCmd('brew autoremove 2>&1', 60000);
+    steps.push({ step: 'autoremove', output: autoremove });
+
+    // 2. Clean old versions and cache
+    const cleanup = runCmd('brew cleanup --prune=all -s 2>&1', 60000);
+    steps.push({ step: 'cleanup', output: cleanup });
+
+    // 3. Get freed cache size
+    const cacheSize = runCmd('du -sh $(brew --cache) 2>/dev/null | awk \'{print $1}\'', 5000);
+    steps.push({ step: 'cache', output: cacheSize });
+
+    return { success: true, steps, message: 'Homebrew optimizado: dependencias huérfanas eliminadas + caché limpiada' };
+  } catch (e) {
+    return { success: false, steps, message: e.message };
+  }
+});
+
 // ─── IPC: APPS UNINSTALL ───
 ipcMain.handle('apps:uninstall', async (_, appPaths) => {
   const results = [];
