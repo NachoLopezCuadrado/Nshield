@@ -77,14 +77,23 @@ export default function CleanupPanel() {
       }, 50);
 
       const successCount = results.filter(r => r.success).length;
+      const failedNames = results.filter(r => !r.success).map(r => r.id);
       setCleanedBytes(totalBytes);
-      setToast({
-        type: 'success',
-        message: `✅ Limpieza completada — ${successCount}/${selectedIds.length} categorías limpiadas — ${formatSize(totalBytes)} liberados`,
-      });
 
-      // Re-scan to update sizes
-      setTimeout(runScan, 2000);
+      if (failedNames.length === 0) {
+        setToast({
+          type: 'success',
+          message: `✅ ¡${formatSize(totalBytes)} liberados! (${successCount} categorías limpiadas). Las apps abiertas pueden recrear algo de caché.`,
+        });
+      } else {
+        setToast({
+          type: 'success',
+          message: `⚠️ ${successCount}/${selectedIds.length} limpiados (${formatSize(totalBytes)}). Fallidos: ${failedNames.join(', ')}`,
+        });
+      }
+
+      // Re-scan after a longer delay to let macOS finish
+      setTimeout(runScan, 3500);
     } catch (e) {
       setToast({ type: 'error', message: `Error: ${e.message}` });
     }

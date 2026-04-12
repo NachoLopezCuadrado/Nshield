@@ -442,31 +442,36 @@ ipcMain.handle('cleanup:clean', async (_, selectedIds) => {
     try {
       switch (id) {
         case 'caches':
-          runCmd(`rm -rf "${home}/Library/Caches/"* 2>/dev/null`);
+          // Delete contents of each subdirectory, more reliable than glob
+          runCmd(`find "${home}/Library/Caches" -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null`, 30000);
           results.push({ id, success: true });
           break;
         case 'logs':
-          runCmd(`rm -rf "${home}/Library/Logs/"* 2>/dev/null`);
+          runCmd(`find "${home}/Library/Logs" -mindepth 1 -exec rm -rf {} + 2>/dev/null`, 15000);
           results.push({ id, success: true });
           break;
         case 'brew':
-          runCmd('brew cleanup --prune=all -s 2>/dev/null');
+          runCmd('brew cleanup --prune=all -s 2>/dev/null', 30000);
+          // Also nuke the cache dir directly
+          runCmd(`rm -rf "$(brew --cache 2>/dev/null)"/* 2>/dev/null`, 10000);
           results.push({ id, success: true });
           break;
         case 'xcode':
-          runCmd(`rm -rf "${home}/Library/Developer/Xcode/DerivedData/"* 2>/dev/null`);
+          runCmd(`find "${home}/Library/Developer/Xcode/DerivedData" -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null`, 30000);
           results.push({ id, success: true });
           break;
         case 'npm':
-          runCmd('npm cache clean --force 2>/dev/null');
+          runCmd('npm cache clean --force 2>/dev/null', 30000);
+          // Also nuke directly
+          runCmd(`rm -rf "${home}/.npm/_cacache" 2>/dev/null`, 10000);
           results.push({ id, success: true });
           break;
         case 'docker':
-          runCmd('docker system prune -af 2>/dev/null');
+          runCmd('docker system prune -af --volumes 2>/dev/null', 60000);
           results.push({ id, success: true });
           break;
         case 'trash':
-          runCmd(`rm -rf "${home}/.Trash/"* 2>/dev/null`);
+          runCmd(`find "${home}/.Trash" -mindepth 1 -exec rm -rf {} + 2>/dev/null`, 30000);
           results.push({ id, success: true });
           break;
         case 'downloads':
@@ -478,7 +483,7 @@ ipcMain.handle('cleanup:clean', async (_, selectedIds) => {
           results.push({ id, success: true });
           break;
         case 'mail':
-          runCmd(`rm -rf "${home}/Library/Mail/Downloads/"* 2>/dev/null`);
+          runCmd(`find "${home}/Library/Mail/Downloads" -mindepth 1 -exec rm -rf {} + 2>/dev/null`);
           results.push({ id, success: true });
           break;
         default:
