@@ -623,7 +623,143 @@ ipcMain.handle('optimizer:run', async (_, action) => {
   }
 });
 
-// ─── APP LIFECYCLE ───
+// ─── IPC: APPS SCAN ───
+ipcMain.handle('apps:scan', async () => {
+  const appsDir = '/Applications';
+  const apps = [];
+  try {
+    const items = fs.readdirSync(appsDir);
+    for (const item of items) {
+      if (!item.endsWith('.app')) continue;
+      const fullPath = path.join(appsDir, item);
+      try {
+        const sizeStr = runCmd(`du -sk "${fullPath}" 2>/dev/null | awk '{print $1}'`, 15000);
+        const sizeKB = parseInt(sizeStr) || 0;
+        const sizeBytes = sizeKB * 1024;
+        const name = item.replace('.app', '');
+        // Skip system apps
+        const isSystem = runCmd(`test -w "${fullPath}" && echo "writable" || echo "system"`);
+        apps.push({
+          name,
+          path: fullPath,
+          size: sizeBytes,
+          sizeFormatted: formatSize(sizeBytes),
+          isSystem: isSystem.includes('system'),
+        });
+      } catch (e) { /* skip inaccessible apps */ }
+    }
+  } catch (e) { /* ignore */ }
+  // Sort by size descending
+  apps.sort((a, b) => b.size - a.size);
+  return apps;
+});
+
+// ─── IPC: APPS UNINSTALL ───
+ipcMain.handle('apps:uninstall', async (_, appPaths) => {
+  const results = [];
+  for (const appPath of appPaths) {
+    try {
+      // Move to trash using Finder (safer)
+      runCmd(`osascript -e 'tell application "Finder" to delete POSIX file "${appPath}"'`, 15000);
+      // Also clean app support data
+      const appName = path.basename(appPath, '.app');
+      const home = os.homedir();
+      const supportDirs = [
+        `${home}/Library/Application Support/${appName}`,
+        `${home}/Library/Caches/${appName}`,
+        `${home}/Library/Preferences/com.${appName.toLowerCase()}.*`,
+        `${home}/Library/Saved Application State/com.${appName.toLowerCase()}.*`,
+      ];
+      for (const dir of supportDirs) {
+        runCmd(`rm -rf ${dir} 2>/dev/null`);
+      }
+      results.push({ path: appPath, success: true });
+    } catch (e) {
+      results.push({ path: appPath, success: false, error: e.message });
+    }
+  }
+  return results;
+});
+
+// ─── IPC: STARTUP SCAN ───
+ipcMain.handle('startup:scan', async () => {
+  const home = os.homedir();
+  const dirs = [
+    { path: `${home}/Library/LaunchAgents`, scope: 'usuario' },
+    { path: '/Library/LaunchAgents', scope: 'sistema' },
+    { path: '/Library/LaunchDaemons', scope: 'sistema' },
+  ];
+  const items = [];
+  for (const dir of dirs) {
+    try {
+      if (!fs.existsSync(dir.path)) continue;
+      const files = fs.readdirSync(dir.path);
+      for (const file of files) {
+        if (!file.endsWith('.plist') && !file.endsWith('.plist.disabled')) continue;
+        const fullPath = path.join(dir.path, file);
+        const disabled = file.endsWith('.plist.disabled');
+        const label = file.replace('.plist.disabled', '').replace('.plist', '');
+        // Try to read the plist for the Label and Program
+        let program = '';
+        try {
+          const plistContent = runCmd(`defaults read "${fullPath}" Program 2>/dev/null || defaults read "${fullPath}" ProgramArguments 2>/dev/null | head -2 | tail -1`);
+          program = plistContent.replace(/[",\s]/g, '').split('/').pop() || '';
+        } catch (e) { /* ignore */ }
+        items.push({
+          id: fullPath,
+          label,
+          file,
+          path: fullPath,
+          scope: dir.scope,
+          enabled: !disabled,
+          program,
+        });
+      }
+    } catch (e) { /* skip protected dirs */ }
+  }
+  // Sort: user items first, then by label
+  items.sort((a, b) => {
+    if (a.scope !== b.scope) return a.scope === 'usuario' ? -1 : 1;
+    return a.label.localeCompare(b.label);
+  });
+  return items;
+});
+
+// ─── IPC: STARTUP TOGGLE ───
+ipcMain.handle('startup:toggle', async (_, itemPath, enable) => {
+  try {
+    if (enable) {
+      // Rename .plist.disabled -> .plist
+      const newPath = itemPath.replace('.plist.disabled', '.plist');
+      if (itemPath !== newPath) {
+        const dir = path.dirname(itemPath);
+        if (dir.startsWith(os.homedir())) {
+          fs.renameSync(itemPath, newPath);
+        } else {
+          runSudo(`mv "${itemPath}" "${newPath}"`);
+        }
+      }
+      // Load it
+      const label = path.basename(newPath, '.plist');
+      runCmd(`launchctl load "${newPath}" 2>/dev/null`);
+    } else {
+      // Unload first
+      const label = path.basename(itemPath, '.plist');
+      runCmd(`launchctl unload "${itemPath}" 2>/dev/null`);
+      // Rename .plist -> .plist.disabled
+      const newPath = itemPath + '.disabled';
+      const dir = path.dirname(itemPath);
+      if (dir.startsWith(os.homedir())) {
+        fs.renameSync(itemPath, newPath);
+      } else {
+        runSudo(`mv "${itemPath}" "${newPath}"`);
+      }
+    }
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: e.message };
+  }
+});
 app.whenReady().then(createWindow);
 
 app.on('window-all-closed', () => {

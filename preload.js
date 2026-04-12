@@ -12,4 +12,12 @@ contextBridge.exposeInMainWorld('macshield', {
   // Optimizer
   optimizerStats: () => ipcRenderer.invoke('optimizer:stats'),
   optimizerRun: (action) => ipcRenderer.invoke('optimizer:run', action),
+
+  // Apps
+  appsScan: () => ipcRenderer.invoke('apps:scan'),
+  appsUninstall: (appPaths) => ipcRenderer.invoke('apps:uninstall', appPaths),
+
+  // Startup
+  startupScan: () => ipcRenderer.invoke('startup:scan'),
+  startupToggle: (itemPath, enable) => ipcRenderer.invoke('startup:toggle', itemPath, enable),
 });

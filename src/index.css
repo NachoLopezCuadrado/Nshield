@@ -1042,6 +1042,218 @@ body {
   50% { opacity: 0.5; }
 }
 
+/* ══════════════════════════════════════════════════════
+   APPS PANEL
+   ══════════════════════════════════════════════════════ */
+
+.apps-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 20px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 4px;
+}
+
+.apps-tab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: none;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.apps-tab:hover {
+  color: var(--text-primary);
+  background: var(--bg-surface);
+}
+
+.apps-tab.active {
+  background: rgba(0, 229, 255, 0.1);
+  color: var(--accent-cyan);
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.1);
+}
+
+.apps-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  margin: 16px 0 8px;
+  transition: border-color 0.2s ease;
+}
+
+.apps-search-bar:focus-within {
+  border-color: var(--accent-cyan);
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.1);
+}
+
+.apps-search-input {
+  flex: 1;
+  background: none;
+  border: none;
+  outline: none;
+  color: var(--text-primary);
+  font-family: var(--font);
+  font-size: 13px;
+}
+
+.apps-search-input::placeholder {
+  color: var(--text-muted);
+}
+
+.apps-count {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 600;
+  margin-bottom: 8px;
+  padding-left: 4px;
+}
+
+.system-app {
+  opacity: 0.5;
+}
+
+/* ── Startup Items ── */
+.startup-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: all 0.25s ease;
+  animation: cardSlideIn 0.4s ease backwards;
+}
+
+.startup-item:hover {
+  background: var(--bg-card-hover);
+  border-color: var(--border-active);
+}
+
+.startup-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.startup-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.startup-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 3px;
+}
+
+.startup-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.startup-scope {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.startup-scope.usuario {
+  background: rgba(0, 229, 255, 0.1);
+  color: var(--accent-cyan);
+}
+
+.startup-scope.sistema {
+  background: rgba(245, 158, 11, 0.1);
+  color: var(--accent-orange);
+}
+
+.startup-program {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.startup-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+.startup-toggle.on {
+  color: var(--accent-green);
+}
+
+.startup-toggle.off {
+  color: var(--text-muted);
+}
+
+.startup-toggle:hover {
+  transform: scale(1.15);
+}
+
+.startup-toggle:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+@keyframes spinning {
+  to { transform: rotate(360deg); }
+}
+
+.spinning {
+  animation: spinning 0.8s linear infinite;
+}
+
+/* ── Sidebar nav accent for apps panel ── */
+.nav-item.active[data-panel="apps"]::before {
+  background: var(--accent-cyan);
+  box-shadow: 0 0 8px var(--accent-cyan-glow);
+}
+
+.nav-item.active[data-panel="apps"] .nav-icon {
+  color: var(--accent-cyan);
+}
+
+.main-content[data-panel="apps"]::before {
+  background: radial-gradient(ellipse at 30% 0%, rgba(0, 229, 255, 0.08) 0%, transparent 60%);
+}
+
 .pulse {
   animation: pulse 2s ease-in-out infinite;
 }
