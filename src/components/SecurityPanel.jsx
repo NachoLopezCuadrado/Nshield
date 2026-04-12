@@ -110,10 +110,10 @@ export default function SecurityPanel() {
 
   const deselectAll = () => setSelected(new Set());
 
-  const passCount = checks.filter(c => c.pass).length;
+  const passCount = checks.filter(c => c.pass && c.category !== 'info').length;
   const failCount = checks.filter(c => !c.pass && c.category !== 'info').length;
   const total = checks.filter(c => c.category !== 'info').length;
-  const score = total > 0 ? Math.round((passCount / total) * 100) : 0;
+  const score = total > 0 ? Math.min(100, Math.round((passCount / total) * 100)) : 0;
 
   const fixableFailures = checks.filter(c => !c.pass && c.fixable && c.category !== 'info');
   const selectedFixableCount = fixableFailures.filter(c => selected.has(c.id)).length;
