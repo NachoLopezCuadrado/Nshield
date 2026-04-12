@@ -361,30 +361,39 @@ ipcMain.handle('cleanup:scan', async () => {
     cleanCmd: 'npm cache clean --force',
   });
 
-  // 6. Docker — use `docker system df` for real reclaimable size
+  // 6. Docker — measure real reclaimable space, NOT the VM disk file
   let dockerSize = 0;
-  let dockerDetail = '';
+  let dockerName = 'Docker (no activo)';
+  let dockerPath = 'Docker Desktop no está corriendo';
   const dockerCheck = runCmd('docker info 2>/dev/null | head -1');
   const dockerRunning = dockerCheck.includes('Client') || dockerCheck.includes('Server');
   if (dockerRunning) {
-    // Get reclaimable space from docker system df
-    const dfOutput = runCmd('docker system df --format "{{.Type}}\t{{.Size}}\t{{.Reclaimable}}" 2>/dev/null');
-    // Parse total reclaimable
-    const reclaimLine = runCmd('docker system df 2>/dev/null | tail -n +2');
-    // Get reclaimable bytes from docker system df -v
-    const totalReclaim = runCmd('docker system df 2>/dev/null');
-    dockerDetail = totalReclaim;
-    // Estimate size from images + containers + build cache
-    const imagesSize = runCmd('docker images -a --format "{{.Size}}" 2>/dev/null | head -20');
-    // Use the Data dir as fallback for size display
-    const dockerData = path.join(home, 'Library', 'Containers', 'com.docker.docker', 'Data');
-    dockerSize = getSize(dockerData);
+    // Parse reclaimable bytes from `docker system df`
+    // Output format: "TYPE  TOTAL  ACTIVE  SIZE  RECLAIMABLE"
+    const dfRaw = runCmd('docker system df --format "{{.Type}}:{{.Reclaimable}}" 2>/dev/null');
+    if (dfRaw && !dfRaw.includes('ERROR')) {
+      // Parse lines like "Images:1.2GB (100%)" or "Build Cache:500MB"
+      const lines = dfRaw.split('\n');
+      let totalBytes = 0;
+      for (const line of lines) {
+        const match = line.match(/:([0-9.]+)\s*(B|KB|kB|MB|GB|TB)/i);
+        if (match) {
+          const val = parseFloat(match[1]);
+          const unit = match[2].toUpperCase();
+          const multipliers = { B: 1, KB: 1024, MB: 1024*1024, GB: 1024*1024*1024, TB: 1024*1024*1024*1024 };
+          totalBytes += val * (multipliers[unit] || 1);
+        }
+      }
+      dockerSize = Math.round(totalBytes);
+    }
+    dockerName = 'Docker (imágenes, containers, cache)';
+    dockerPath = 'Espacio real recuperable de imágenes, containers, build cache y volúmenes';
   }
   categories.push({
     id: 'docker',
-    name: dockerRunning ? 'Docker (imágenes, containers, cache)' : 'Docker (no activo)',
+    name: dockerName,
     icon: 'container',
-    path: dockerRunning ? 'Limpia imágenes, containers parados, build cache y volúmenes' : 'Docker Desktop no está corriendo',
+    path: dockerPath,
     size: dockerSize,
     sizeFormatted: formatSize(dockerSize),
     selected: false,
