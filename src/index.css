@@ -1322,3 +1322,33 @@ body {
 .pulse {
   animation: pulse 2s ease-in-out infinite;
 }
+
+/* ── Database Info ── */
+.database-info {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 8px;
+  padding: 8px 12px;
+  background: rgba(0, 229, 255, 0.05);
+  border: 1px solid rgba(0, 229, 255, 0.2);
+  border-radius: 6px;
+  animation: fadeIn 0.3s ease;
+}
+
+.database-info .info-text {
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-align: center;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

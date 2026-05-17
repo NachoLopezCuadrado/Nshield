@@ -25,4 +25,9 @@ contextBridge.exposeInMainWorld('macshield', {
   // Startup
   startupScan: () => ipcRenderer.invoke('startup:scan'),
   startupToggle: (itemPath, enable) => ipcRenderer.invoke('startup:toggle', itemPath, enable),
+
+  // Malware Scan
+  malwareScan: () => ipcRenderer.invoke('malware:scan'),
+  malwareQuarantine: (filePaths) => ipcRenderer.invoke('malware:quarantine', filePaths),
+  malwareUpdateDatabase: () => ipcRenderer.invoke('malware:update-database'),
 });

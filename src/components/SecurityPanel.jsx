@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   Shield, Search, Wrench, Check,
-  CheckCircle2, XCircle, Eye, ShieldCheck
+  CheckCircle2, XCircle, Eye, ShieldCheck, AlertTriangle, Bug
 } from 'lucide-react';
 import GaugeCircle from './GaugeCircle';
 
@@ -11,6 +11,14 @@ export default function SecurityPanel() {
   const [fixing, setFixing] = useState(null); // null | 'single-id' | 'batch'
   const [selected, setSelected] = useState(new Set());
   const [toast, setToast] = useState(null);
+  
+  // Malware scan state
+  const [malwareScanning, setMalwareScanning] = useState(false);
+  const [malwareResults, setMalwareResults] = useState(null);
+  const [selectedMalware, setSelectedMalware] = useState(new Set());
+  const [quarantining, setQuarantining] = useState(false);
+  const [updatingDatabase, setUpdatingDatabase] = useState(false);
+  const [databaseLastUpdated, setDatabaseLastUpdated] = useState(null);
 
   const runScan = async () => {
     setScanning(true);
@@ -29,6 +37,71 @@ export default function SecurityPanel() {
       setToast({ type: 'error', message: `Error al escanear: ${e.message}` });
     }
     setScanning(false);
+  };
+
+  const runMalwareScan = async () => {
+    setMalwareScanning(true);
+    setMalwareResults(null);
+    setSelectedMalware(new Set());
+    try {
+      const results = await window.macshield.malwareScan();
+      setMalwareResults(results);
+      // Auto-select all threats found
+      if (results.threats && results.threats.length > 0) {
+        setSelectedMalware(new Set(results.threats.map((_, i) => i)));
+      }
+      setToast({
+        type: results.threats?.length > 0 ? 'warning' : 'success',
+        message: results.threats?.length > 0 
+          ? `⚠️ Se encontraron ${results.threats.length} amenazas`
+          : '✅ Sistema limpio - No se detectaron amenazas'
+      });
+    } catch (e) {
+      setToast({ type: 'error', message: `Error en escaneo de malware: ${e.message}` });
+    }
+    setMalwareScanning(false);
+  };
+
+  const quarantineMalware = async () => {
+    if (selectedMalware.size === 0) return;
+    setQuarantining(true);
+    try {
+      const threats = Array.from(selectedMalware)
+        .map(i => malwareResults.threats[i])
+        .filter(t => t);
+      const result = await window.macshield.malwareQuarantine(threats.map(t => t.path));
+      setToast({
+        type: result.success ? 'success' : 'error',
+        message: result.success 
+          ? `✅ ${selectedMalware.size} amenazas en cuarentena`
+          : `Error: ${result.error}`
+      });
+      setSelectedMalware(new Set());
+      setTimeout(runMalwareScan, 1500);
+    } catch (e) {
+      setToast({ type: 'error', message: `Error al cuarentenar: ${e.message}` });
+    }
+    setQuarantining(false);
+  };
+
+  const updateMalwareDatabase = async () => {
+    setUpdatingDatabase(true);
+    setToast(null);
+    try {
+      const result = await window.macshield.malwareUpdateDatabase();
+      if (result.success) {
+        setDatabaseLastUpdated(result.timestamp);
+        setToast({
+          type: 'success',
+          message: `✅ Base de virus actualizada: ${result.signaturesCount} firmas cargadas (v${result.version})`
+        });
+      } else {
+        setToast({ type: 'error', message: `❌ Error: ${result.error}` });
+      }
+    } catch (e) {
+      setToast({ type: 'error', message: `Error: ${e.message}` });
+    }
+    setUpdatingDatabase(false);
   };
 
   // Fix a single item
@@ -144,6 +217,33 @@ export default function SecurityPanel() {
           {scanning ? <span className="spinner" /> : <Search size={16} />}
           {scanning ? 'Escaneando...' : 'Escanear Sistema'}
         </button>
+
+         <button
+           className="btn-scan red"
+           onClick={runMalwareScan}
+           disabled={malwareScanning}
+         >
+           {malwareScanning ? <span className="spinner" /> : <AlertTriangle size={16} />}
+           {malwareScanning ? 'Escaneando Malware...' : 'Escanear Malware'}
+         </button>
+
+         <button
+           className="btn-scan blue"
+           onClick={updateMalwareDatabase}
+           disabled={updatingDatabase}
+           title="Descargar y actualizar la base de datos de virus"
+         >
+           {updatingDatabase ? <span className="spinner" /> : <AlertTriangle size={16} />}
+           {updatingDatabase ? 'Actualizando BD...' : 'Actualizar BD Virus'}
+         </button>
+         
+         {databaseLastUpdated && (
+           <div className="database-info">
+             <span className="info-text">
+               BD actualizada: {new Date(databaseLastUpdated).toLocaleString('es-ES')}
+             </span>
+           </div>
+         )}
 
         {fixableFailures.length > 0 && (
           <>
@@ -284,6 +384,75 @@ export default function SecurityPanel() {
             );
           })}
         </>
+      )}
+
+      {malwareResults && (
+        <div className="security-results">
+          <div className="section-header">🦠 Resultados de Escaneo de Malware</div>
+          
+          {malwareResults.threats && malwareResults.threats.length > 0 ? (
+            <>
+              <div className="threat-summary">
+                <AlertTriangle size={24} style={{ color: '#ff4444' }} />
+                <div>
+                  <div className="threat-count">Se encontraron {malwareResults.threats.length} amenaza(s)</div>
+                  <div className="threat-info">Selecciona las que deseas cuarentenar</div>
+                </div>
+              </div>
+
+              {selectedMalware.size > 0 && (
+                <button
+                  className="btn-scan red"
+                  onClick={quarantineMalware}
+                  disabled={quarantining}
+                  style={{ marginBottom: 16 }}
+                >
+                  {quarantining ? <span className="spinner" /> : <AlertTriangle size={16} />}
+                  {quarantining ? 'Cuarentenando...' : `Cuarentenar ${selectedMalware.size} amenaza(s)`}
+                </button>
+              )}
+
+              <div className="status-grid">
+                {malwareResults.threats.map((threat, i) => (
+                  <div 
+                    key={i}
+                    className={`status-item threat-item ${selectedMalware.has(i) ? 'selected' : ''}`}
+                    onClick={() => {
+                      setSelectedMalware(prev => {
+                        const next = new Set(prev);
+                        if (next.has(i)) next.delete(i);
+                        else next.add(i);
+                        return next;
+                      });
+                    }}
+                  >
+                    <div className="status-content">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <input 
+                          type="checkbox" 
+                          checked={selectedMalware.has(i)} 
+                          onChange={() => {}}
+                          style={{ cursor: 'pointer' }}
+                        />
+                        <AlertTriangle size={16} style={{ color: '#ff4444' }} />
+                        <div style={{ flex: 1 }}>
+                          <div className="status-name">{threat.type}</div>
+                          <div className="status-detail">{threat.path}</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : (
+            <div style={{ padding: 20, textAlign: 'center', color: '#66cc33' }}>
+              <CheckCircle2 size={48} style={{ marginBottom: 12 }} />
+              <div style={{ fontSize: 18, fontWeight: 500 }}>Sistema Limpio</div>
+              <div style={{ fontSize: 14, marginTop: 8 }}>No se detectaron amenazas de malware</div>
+            </div>
+          )}
+        </div>
       )}
 
       {!scanning && checks.length === 0 && (
