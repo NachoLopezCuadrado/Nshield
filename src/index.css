@@ -228,6 +228,10 @@ body {
   background: var(--accent-cyan-dim);
   box-shadow: 0 0 8px var(--accent-cyan-glow);
 }
+.nav-item.active[data-panel="firewall"]::before {
+  background: var(--accent-orange);
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.4);
+}
 
 .nav-icon {
   width: 20px;
@@ -244,6 +248,7 @@ body {
 .nav-item.active[data-panel="security"] .nav-icon { color: var(--accent-cyan); }
 .nav-item.active[data-panel="cleanup"] .nav-icon { color: var(--accent-green); }
 .nav-item.active[data-panel="optimizer"] .nav-icon { color: var(--accent-cyan-dim); }
+.nav-item.active[data-panel="firewall"] .nav-icon { color: var(--accent-orange); }
 
 .nav-label {
   font-size: 13px;
@@ -302,6 +307,9 @@ body {
 }
 .main-content[data-panel="optimizer"]::before {
   background: radial-gradient(ellipse at 30% 0%, rgba(0, 184, 212, 0.08) 0%, transparent 60%);
+}
+.main-content[data-panel="firewall"]::before {
+  background: radial-gradient(ellipse at 30% 0%, rgba(245, 158, 11, 0.07) 0%, transparent 60%);
 }
 
 .panel {
@@ -1323,6 +1331,152 @@ body {
   animation: pulse 2s ease-in-out infinite;
 }
 
+/* ══════════════════════════════════════════════════════
+   MALWARE SCAN SECTION
+   ══════════════════════════════════════════════════════ */
+
+/* ── Red scan button ── */
+.btn-scan.red {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+  color: white;
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.2);
+  font-weight: 700;
+}
+.btn-scan.red:hover {
+  box-shadow: 0 0 30px rgba(239, 68, 68, 0.35);
+  transform: translateY(-1px);
+}
+
+/* ── Warning toast ── */
+.result-toast.warning {
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  color: var(--accent-orange);
+}
+
+/* ── Malware summary bar ── */
+.malware-summary-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+  background: rgba(239, 68, 68, 0.06);
+  border: 1px solid rgba(239, 68, 68, 0.2);
+  border-radius: var(--radius);
+  margin-bottom: 16px;
+  animation: fadeIn 0.3s ease;
+}
+
+.malware-summary-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.12);
+  color: var(--accent-red);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.malware-summary-text {
+  flex: 1;
+}
+
+.malware-summary-count {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--accent-red);
+}
+
+.malware-summary-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+/* ── Malware threat card selected state (red accent) ── */
+.status-card.fail.selected {
+  border-color: var(--accent-red);
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.12);
+  background: rgba(239, 68, 68, 0.04);
+}
+
+.status-card.fail.selected .cleanup-checkbox {
+  background: var(--accent-red);
+  border-color: var(--accent-red);
+}
+
+/* ── Malware clean state ── */
+.malware-clean-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 20px;
+  text-align: center;
+  animation: fadeIn 0.4s ease;
+}
+
+.malware-clean-icon {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: rgba(16, 185, 129, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent-green);
+  margin-bottom: 16px;
+  box-shadow: 0 0 30px rgba(16, 185, 129, 0.15);
+}
+
+.malware-clean-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--accent-green);
+  margin-bottom: 6px;
+}
+
+.malware-clean-subtitle {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+/* ── Scan progress card ── */
+.scan-progress-card {
+  margin-top: 20px;
+  padding: 18px 22px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-active);
+  border-radius: var(--radius);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  animation: fadeIn 0.3s ease;
+  box-shadow: var(--shadow-glow-cyan);
+}
+
+.scan-progress-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.scan-progress-step {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  animation: fadeIn 0.25s ease;
+}
+
+.scan-progress-percent {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent-cyan);
+  font-variant-numeric: tabular-nums;
+}
+
 /* ── Database Info ── */
 .database-info {
   display: flex;
@@ -1351,4 +1505,419 @@ body {
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.spin-slow {
+  animation: spin 4s linear infinite;
+}
+
+@keyframes typewriter {
+  from { width: 0; opacity: 0; }
+  to { width: 100%; opacity: 1; }
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+.blink {
+  animation: blink 1s step-end infinite;
+}
+
+.typewriter-delay-1, .typewriter-delay-2, .typewriter-delay-3, .typewriter-delay-4, .typewriter-delay-5 {
+  overflow: hidden;
+  white-space: nowrap;
+  animation: typewriter 1s steps(40, end) both;
+}
+
+.typewriter-delay-1 { animation-delay: 1s; }
+.typewriter-delay-2 { animation-delay: 2s; }
+.typewriter-delay-3 { animation-delay: 3s; }
+.typewriter-delay-4 { animation-delay: 5s; }
+.typewriter-delay-5 { animation-delay: 6s; }
+
+/* ══════════════════════════════════════════════════════
+   FIREWALL & NETWORK PANEL
+   ══════════════════════════════════════════════════════ */
+
+/* ── Sub-tab navigation ── */
+.sub-tab-nav {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  margin-bottom: 24px;
+}
+
+.sub-tab {
+  flex: 1;
+  padding: 10px 16px;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.sub-tab:hover {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-primary);
+}
+
+.sub-tab.active {
+  background: rgba(245, 158, 11, 0.1);
+  color: var(--accent-orange);
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.08);
+}
+
+/* ── Toggle cards row ── */
+.fw-toggles-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.fw-toggle-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+  transition: all 0.25s ease;
+}
+
+.fw-toggle-card.active {
+  border-color: rgba(245, 158, 11, 0.3);
+  box-shadow: 0 0 20px rgba(245, 158, 11, 0.06);
+}
+
+.fw-toggle-card-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-muted);
+  transition: all 0.25s ease;
+}
+
+.fw-toggle-card.active .fw-toggle-card-icon {
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--accent-orange);
+}
+
+.fw-toggle-card-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.fw-toggle-card-desc {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: -8px;
+}
+
+/* ── Toggle switch ── */
+.fw-toggle {
+  width: 48px;
+  height: 26px;
+  border-radius: 13px;
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  position: relative;
+  transition: background 0.25s ease;
+  flex-shrink: 0;
+}
+
+.fw-toggle::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: all 0.25s ease;
+}
+
+.fw-toggle.active {
+  background: var(--accent-orange);
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.3);
+}
+
+.fw-toggle.active::after {
+  left: 25px;
+  background: white;
+}
+
+/* ── Network info card ── */
+.fw-network-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  padding: 20px 24px;
+  margin-top: 20px;
+  animation: fadeIn 0.3s ease;
+}
+
+.fw-network-card-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fw-stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+}
+
+.fw-stat-row:last-child {
+  border-bottom: none;
+}
+
+.fw-stat-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.fw-stat-value {
+  font-size: 13px;
+  color: var(--text-primary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Connections table ── */
+.fw-connections-toolbar {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 14px;
+  align-items: center;
+}
+
+.fw-filter-input {
+  flex: 1;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-family: var(--font);
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.fw-filter-input:focus {
+  border-color: var(--accent-orange);
+}
+
+.fw-filter-input::placeholder {
+  color: var(--text-muted);
+}
+
+.fw-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.fw-table th {
+  text-align: left;
+  padding: 10px 12px;
+  color: var(--text-muted);
+  font-weight: 700;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.fw-table td {
+  padding: 8px 12px;
+  color: var(--text-secondary);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.02);
+  font-variant-numeric: tabular-nums;
+}
+
+.fw-table tr:hover td {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.fw-state-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.fw-state-badge.established {
+  background: rgba(16, 185, 129, 0.12);
+  color: var(--accent-green);
+}
+
+.fw-state-badge.listen {
+  background: rgba(0, 229, 255, 0.1);
+  color: var(--accent-cyan);
+}
+
+.fw-state-badge.closewait {
+  background: rgba(245, 158, 11, 0.1);
+  color: var(--accent-orange);
+}
+
+.fw-state-badge.other {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-muted);
+}
+
+/* ── Port cards ── */
+.fw-ports-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.fw-port-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  transition: all 0.2s ease;
+}
+
+.fw-port-card:hover {
+  border-color: var(--border-active);
+}
+
+.fw-port-number {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  min-width: 56px;
+}
+
+.fw-port-info {
+  flex: 1;
+}
+
+.fw-port-app {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.fw-port-detail {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.fw-port-risk {
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.fw-port-risk.info {
+  background: rgba(0, 229, 255, 0.1);
+  color: var(--accent-cyan);
+}
+
+.fw-port-risk.warning {
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--accent-orange);
+}
+
+/* ── Rules list ── */
+.fw-rule-path {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+  word-break: break-all;
+}
+
+.fw-rule-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.fw-rule-btn {
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.fw-rule-btn:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-primary);
+}
+
+.fw-rule-btn.danger:hover {
+  background: rgba(239, 68, 68, 0.1);
+  color: var(--accent-red);
+  border-color: rgba(239, 68, 68, 0.3);
+}
+
+.fw-section-count {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.fw-empty {
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--text-muted);
+  font-size: 14px;
 }

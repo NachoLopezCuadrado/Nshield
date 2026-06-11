@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Search, Trash2, Check, Archive, FileText,
   Beer, Code, Package, Container, Download,
   FileX, Mail, Sparkles
 } from 'lucide-react';
+import { useToast } from '../context/ToastContext';
+import ScanProgress from './ScanProgress';
 
 const iconMap = {
   archive: Archive,
@@ -19,23 +21,55 @@ const iconMap = {
 };
 
 export default function CleanupPanel() {
+  const { addToast } = useToast();
   const [categories, setCategories] = useState([]);
   const [scanning, setScanning] = useState(false);
   const [cleaning, setCleaning] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [toast, setToast] = useState(null);
   const [cleanedBytes, setCleanedBytes] = useState(0);
+  
+  // Scan progress states
+  const [isScanning, setIsScanning] = useState(false);
+  const [scanPhase, setScanPhase] = useState('');
+  const [scanProgress, setScanProgress] = useState(0);
+  const scanPhases = ['Analizando cachés...', 'Revisando logs...', 'Calculando espacio...'];
 
   const runScan = async () => {
     setScanning(true);
+    setIsScanning(true);
+    setScanProgress(0);
+    setScanPhase(scanPhases[0]);
     setCategories([]);
-    setToast(null);
     setCleanedBytes(0);
+    
+    // Simular progreso incremental
+    let phaseIndex = 0;
+    let currentProgress = 0;
+    const progressInterval = setInterval(() => {
+      currentProgress += Math.random() * 20;
+      if (currentProgress >= 70 && phaseIndex < scanPhases.length - 1) {
+        phaseIndex++;
+        setScanPhase(scanPhases[phaseIndex]);
+        currentProgress = phaseIndex * 25;
+      }
+      setScanProgress(Math.min(currentProgress, 90));
+    }, 300);
+    
     try {
       const results = await window.macshield.cleanupScan();
+      clearInterval(progressInterval);
+      setScanProgress(100);
+      setScanPhase('Escaneo completado ✓');
       setCategories(results);
+      setTimeout(() => {
+        setIsScanning(false);
+        setScanProgress(0);
+      }, 500);
     } catch (e) {
-      setToast({ type: 'error', message: `Error al escanear: ${e.message}` });
+      clearInterval(progressInterval);
+      addToast({ type: 'error', message: e.message });
+      setIsScanning(false);
+      setScanProgress(0);
     }
     setScanning(false);
   };
@@ -58,7 +92,6 @@ export default function CleanupPanel() {
 
     setCleaning(true);
     setProgress(0);
-    setToast(null);
 
     const selectedIds = selected.map(c => c.id);
     const totalBytes = selected.reduce((sum, c) => sum + c.size, 0);
@@ -81,21 +114,21 @@ export default function CleanupPanel() {
       setCleanedBytes(totalBytes);
 
       if (failedNames.length === 0) {
-        setToast({
+        addToast({
           type: 'success',
-          message: `✅ ¡${formatSize(totalBytes)} liberados! (${successCount} categorías limpiadas). Las apps abiertas pueden recrear algo de caché.`,
+          message: `${formatSize(totalBytes)} liberados (${successCount} categorías limpiadas). Las apps abiertas pueden recrear algo de caché.`,
         });
       } else {
-        setToast({
+        addToast({
           type: 'success',
-          message: `⚠️ ${successCount}/${selectedIds.length} limpiados (${formatSize(totalBytes)}). Fallidos: ${failedNames.join(', ')}`,
+          message: `${successCount}/${selectedIds.length} limpiados (${formatSize(totalBytes)}). Fallidos: ${failedNames.join(', ')}`,
         });
       }
 
       // Re-scan after a longer delay to let macOS finish
       setTimeout(runScan, 3500);
     } catch (e) {
-      setToast({ type: 'error', message: `Error: ${e.message}` });
+      addToast({ type: 'error', message: e.message });
     }
     setCleaning(false);
   };
@@ -148,6 +181,13 @@ export default function CleanupPanel() {
           </>
         )}
       </div>
+
+      <ScanProgress 
+        isScanning={isScanning} 
+        phase={scanPhase} 
+        progress={scanProgress} 
+        label="Escaneando disco"
+      />
 
       {categories.length > 0 && (
         <>
@@ -204,12 +244,6 @@ export default function CleanupPanel() {
           <p className="empty-state-text">
             Pulsa "Escanear Disco" para encontrar archivos que puedes eliminar
           </p>
-        </div>
-      )}
-
-      {toast && (
-        <div className={`result-toast ${toast.type}`}>
-          {toast.message}
         </div>
       )}
     </div>

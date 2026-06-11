@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
+import { ToastProvider } from './context/ToastContext';
 import Sidebar from './components/Sidebar';
 import SecurityPanel from './components/SecurityPanel';
 import CleanupPanel from './components/CleanupPanel';
 import OptimizerPanel from './components/OptimizerPanel';
 import AppsPanel from './components/AppsPanel';
+import FirewallPanel from './components/FirewallPanel';
 
-export default function App() {
+function AppContent() {
   const [activePanel, setActivePanel] = useState('security');
 
   return (
@@ -16,8 +18,17 @@ export default function App() {
         {activePanel === 'security' && <SecurityPanel />}
         {activePanel === 'cleanup' && <CleanupPanel />}
         {activePanel === 'apps' && <AppsPanel />}
+        {activePanel === 'firewall' && <FirewallPanel />}
         {activePanel === 'optimizer' && <OptimizerPanel />}
       </main>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ToastProvider>
+      <AppContent />
+    </ToastProvider>
   );
 }

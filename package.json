@@ -51,7 +51,9 @@
       "main.js",
       "preload.js",
       "build/**/*",
-      "assets/**/*"
+      "assets/**/*",
+      "src/ipc/**/*",
+      "src/cache/**/*"
     ]
   },
   "repository": {

@@ -5,6 +5,7 @@ import {
   Cpu, MemoryStick, Activity, CheckCircle2, Loader
 } from 'lucide-react';
 import GaugeCircle from './GaugeCircle';
+import ConfirmModal from './ConfirmModal';
 
 const actions = [
   {
@@ -63,6 +64,7 @@ export default function OptimizerPanel() {
   const [loading, setLoading] = useState(false);
   const [actionStates, setActionStates] = useState({});
   const [toast, setToast] = useState(null);
+  const [confirmAction, setConfirmAction] = useState({ isOpen: false, actionId: null, actionName: '' });
 
   const loadStats = async () => {
     setLoading(true);
@@ -79,7 +81,16 @@ export default function OptimizerPanel() {
     loadStats();
   }, []);
 
-  const runAction = async (actionId) => {
+  const requestAction = (actionId) => {
+    const action = actions.find(a => a.id === actionId);
+    if (!action) return;
+    setConfirmAction({ isOpen: true, actionId, actionName: action.name });
+  };
+
+  const handleConfirmAction = async () => {
+    const { actionId } = confirmAction;
+    setConfirmAction({ isOpen: false, actionId: null, actionName: '' });
+    
     setActionStates(prev => ({ ...prev, [actionId]: 'running' }));
     setToast(null);
     try {
@@ -97,6 +108,10 @@ export default function OptimizerPanel() {
       setActionStates(prev => ({ ...prev, [actionId]: 'error' }));
       setToast({ type: 'error', message: e.message });
     }
+  };
+
+  const handleCancelAction = () => {
+    setConfirmAction({ isOpen: false, actionId: null, actionName: '' });
   };
 
   const formatBytes = (bytes) => {
@@ -243,7 +258,7 @@ export default function OptimizerPanel() {
             <div
               key={action.id}
               className={`optimizer-action ${state || ''}`}
-              onClick={() => !state || state === 'done' ? runAction(action.id) : null}
+              onClick={() => !state || state === 'done' ? requestAction(action.id) : null}
               style={{ animationDelay: `${i * 0.05}s` }}
             >
               <div className="optimizer-action-icon">
@@ -271,6 +286,17 @@ export default function OptimizerPanel() {
           {toast.message}
         </div>
       )}
+
+      {/* Confirm Action Modal */}
+      <ConfirmModal
+        isOpen={confirmAction.isOpen}
+        title="Confirmar optimización"
+        message={`Ejecutar: ${confirmAction.actionName}`}
+        items={[]}
+        onConfirm={handleConfirmAction}
+        onCancel={handleCancelAction}
+        variant="warning"
+      />
     </div>
   );
 }

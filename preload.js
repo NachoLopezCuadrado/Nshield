@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('macshield', {
   // Optimizer
   optimizerStats: () => ipcRenderer.invoke('optimizer:stats'),
   optimizerRun: (action) => ipcRenderer.invoke('optimizer:run', action),
+  optimizerProcesses: () => ipcRenderer.invoke('optimizer:processes'),
+  optimizerKill: (pid) => ipcRenderer.invoke('optimizer:kill', pid),
 
   // Apps
   appsScan: () => ipcRenderer.invoke('apps:scan'),
@@ -30,4 +32,26 @@ contextBridge.exposeInMainWorld('macshield', {
   malwareScan: () => ipcRenderer.invoke('malware:scan'),
   malwareQuarantine: (filePaths) => ipcRenderer.invoke('malware:quarantine', filePaths),
   malwareUpdateDatabase: () => ipcRenderer.invoke('malware:update-database'),
+
+  // Firewall & Network
+  firewallStatus: () => ipcRenderer.invoke('firewall:status'),
+  firewallAutoConfigure: () => ipcRenderer.invoke('firewall:auto-configure'),
+  firewallToggle: (enable) => ipcRenderer.invoke('firewall:toggle', enable),
+  firewallStealth: (enable) => ipcRenderer.invoke('firewall:stealth', enable),
+  firewallBlockAll: (enable) => ipcRenderer.invoke('firewall:blockall', enable),
+  firewallRule: (opts) => ipcRenderer.invoke('firewall:rule', opts),
+  firewallConnections: () => ipcRenderer.invoke('firewall:connections'),
+  firewallPorts: () => ipcRenderer.invoke('firewall:ports'),
+  firewallNetworkInfo: () => ipcRenderer.invoke('firewall:network-info'),
+
+  // Active Defense
+  defenseStatus: () => ipcRenderer.invoke('defense:status'),
+  defenseStart: () => ipcRenderer.invoke('defense:start'),
+  defenseStop: () => ipcRenderer.invoke('defense:stop'),
+  defenseSetLevel: (level) => ipcRenderer.invoke('defense:set-level', level),
+  defenseClear: () => ipcRenderer.invoke('defense:clear'),
+
+  // Cache control
+  cacheClear: () => ipcRenderer.invoke('cache:clear'),
+  cacheStats: () => ipcRenderer.invoke('cache:stats'),
 });

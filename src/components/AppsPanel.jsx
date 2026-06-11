@@ -4,6 +4,7 @@ import {
   AlertTriangle, ToggleLeft, ToggleRight, Loader, X,
   Beer, Link2, Unlink, Sparkles
 } from 'lucide-react';
+import ConfirmModal from './ConfirmModal';
 
 export default function AppsPanel() {
   const [tab, setTab] = useState('apps'); // 'apps' | 'brew' | 'startup'
@@ -31,6 +32,10 @@ export default function AppsPanel() {
 
   // ── Toast ──
   const [toast, setToast] = useState(null);
+
+  // ── Confirm Modals ──
+  const [confirmApps, setConfirmApps] = useState({ isOpen: false, apps: [] });
+  const [confirmBrew, setConfirmBrew] = useState({ isOpen: false, names: [] });
 
   // ── Apps Functions ──
   const scanApps = async () => {
@@ -61,8 +66,13 @@ export default function AppsPanel() {
 
   const uninstallSelected = async () => {
     if (selectedApps.size === 0) return;
-    const names = apps.filter(a => selectedApps.has(a.path)).map(a => a.name).join(', ');
-    if (!confirm(`¿Desinstalar ${selectedApps.size} app(s)?\n\n${names}\n\nSe moverán a la Papelera.`)) return;
+    const selectedAppObjects = apps.filter(a => selectedApps.has(a.path));
+    const appNames = selectedAppObjects.map(a => a.name);
+    setConfirmApps({ isOpen: true, apps: appNames });
+  };
+
+  const handleConfirmAppsUninstall = async () => {
+    setConfirmApps({ isOpen: false, apps: [] });
     setUninstalling(true);
     try {
       const results = await window.macshield.appsUninstall([...selectedApps]);
@@ -74,6 +84,10 @@ export default function AppsPanel() {
       setToast({ type: 'error', message: `Error: ${e.message}` });
     }
     setUninstalling(false);
+  };
+
+  const handleCancelAppsUninstall = () => {
+    setConfirmApps({ isOpen: false, apps: [] });
   };
 
   // ── Brew Functions ──
@@ -110,8 +124,12 @@ export default function AppsPanel() {
 
   const uninstallBrew = async () => {
     if (selectedBrew.size === 0) return;
-    const names = [...selectedBrew].join(', ');
-    if (!confirm(`¿Desinstalar ${selectedBrew.size} paquete(s) de Homebrew?\n\n${names}`)) return;
+    const names = [...selectedBrew];
+    setConfirmBrew({ isOpen: true, names });
+  };
+
+  const handleConfirmBrewUninstall = async () => {
+    setConfirmBrew({ isOpen: false, names: [] });
     setUninstallingBrew(true);
     try {
       const results = await window.macshield.brewUninstall([...selectedBrew]);
@@ -123,6 +141,10 @@ export default function AppsPanel() {
       setToast({ type: 'error', message: `Error: ${e.message}` });
     }
     setUninstallingBrew(false);
+  };
+
+  const handleCancelBrewUninstall = () => {
+    setConfirmBrew({ isOpen: false, names: [] });
   };
 
   const brewCleanup = async () => {
@@ -449,6 +471,27 @@ export default function AppsPanel() {
           {toast.message}
         </div>
       )}
+
+      {/* Confirm Modals */}
+      <ConfirmModal
+        isOpen={confirmApps.isOpen}
+        title="Desinstalar aplicaciones"
+        message="Se moverán a la Papelera. Esta acción no se puede deshacer."
+        items={confirmApps.apps}
+        onConfirm={handleConfirmAppsUninstall}
+        onCancel={handleCancelAppsUninstall}
+        variant="danger"
+      />
+
+      <ConfirmModal
+        isOpen={confirmBrew.isOpen}
+        title="Desinstalar paquetes de Homebrew"
+        message="Se desinstalarán los siguientes paquetes. Esta acción no se puede deshacer."
+        items={confirmBrew.names}
+        onConfirm={handleConfirmBrewUninstall}
+        onCancel={handleCancelBrewUninstall}
+        variant="danger"
+      />
     </div>
   );
 }
