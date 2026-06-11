@@ -157,10 +157,24 @@ npm run app:build
 ## Screenshots
 
 ### 🔥 Firewall & Active Defense
-> Real-time protection score, auto-configuration, honeypot controls, and tactical console
+> Honeypot controls, trap mode toggle, and attack radar
 
 <p align="center">
   <img src="docs/firewall.png" alt="Firewall Panel" width="900" />
+</p>
+
+### 🎯 Tactical Console & Counter-Intelligence
+> Live threat trace, counter-measures deployment, and ISP abuse report generator
+
+<p align="center">
+  <img src="docs/tactical.png" alt="Tactical Console" width="700" />
+</p>
+
+### 🚩 False Flag — Psychological Banner
+> Intimidating warning injected into the attacker's terminal session
+
+<p align="center">
+  <img src="docs/banner.png" alt="False Flag Banner" width="700" />
 </p>
 
 ### 🔒 Security Scanner
