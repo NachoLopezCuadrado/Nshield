@@ -5,11 +5,16 @@
 <h1 align="center">N Shield</h1>
 
 <p align="center">
-  <strong>🛡️ Security, Cleanup & Optimization for macOS</strong>
+  <strong>🛡️ Security, Active Defense, Cleanup & Optimization for macOS</strong>
+</p>
+
+<p align="center">
+  <em>No te defiendas. Contraataca.</em>
 </p>
 
 <p align="center">
   <a href="#features">Features</a> •
+  <a href="#active-defense">Active Defense</a> •
   <a href="#installation">Install</a> •
   <a href="#screenshots">Screenshots</a> •
   <a href="#tech-stack">Stack</a> •
@@ -27,13 +32,32 @@
 
 ---
 
-**N Shield** is a free, open-source macOS utility that combines **security auditing**, **disk cleanup**, **app management**, and **system optimization** into a single, beautifully designed native app.
+**N Shield** is a free, open-source macOS utility that combines **security auditing**, **active network defense**, **firewall management**, **disk cleanup**, **app management**, and **system optimization** into a single, beautifully designed native app.
 
-> Think of it as CleanMyMac meets a security scanner — but free, open-source, and built for Apple Silicon.
+> Think of it as CleanMyMac meets a Blue Team security suite — but free, open-source, and built for Apple Silicon.
 
 ---
 
 ## Features
+
+### 🔥 Firewall & Network Protection
+- **Real-time protection score** — visual gauge showing your network hardening level (0–100%)
+- **Auto-Configure** — one-click button enables macOS Firewall + Stealth Mode automatically via secure sudo
+- **Stealth Mode** — makes your Mac invisible on public networks (no response to ICMP ping, port scans)
+- **Firewall Rules Manager** — view and control which apps have network access
+- **Live Connection Inspector** — real-time table of all established and outgoing connections
+- **Internal Port Scanner** — detects open ports and flags suspicious services (RDP, high ports, trojans)
+
+### 🎯 Active Defense — Attack Radar
+- **Honeypot Infrastructure** — deploys decoy servers on high-value ports (MySQL 3306, Admin 8080, SSH 2222) to attract and identify attackers
+- **Level 3 Aggressive Response** — psychological warfare against intruders:
+  - ⛔ **Kernel-level IP blocking** via `pfctl` firewall rules
+  - 🚩 **False Flag Banner** — injects intimidating government-style warning into attacker's terminal
+  - 🕸️ **Dynamic Tarpit** — traps attacker connections, sending garbage bytes every 1-30s to freeze their bots
+  - 🔍 **Counter-Reconnaissance** — instant Reverse DNS + port scan back at attacker's IP
+- **Tactical Console** — hacker-style green terminal UI showing live threat dissection
+- **ISP Abuse Report Generator** — one-click automated report to attacker's Internet Service Provider
+- **Persistent State** — honeypot settings survive app restarts (saved to local config)
 
 ### 🔒 Security Scanner
 - **15 security checks** covering Firewall, FileVault, SIP, Gatekeeper, Stealth Mode, and more
@@ -61,6 +85,57 @@
 
 ---
 
+## Active Defense
+
+N Shield transforms passive macOS security into **Active Tactical Intelligence**. Instead of simply blocking connections, N Shield attracts attackers into carefully designed traps, analyzes their behavior, and neutralizes them.
+
+### How It Works
+
+```
+                    Attacker scans your IP
+                           │
+                           ▼
+                 ┌─────────────────┐
+                 │   Honeypot Ports │
+                 │  3306  8080 2222 │
+                 └────────┬────────┘
+                          │
+                   Attacker connects
+                          │
+                          ▼
+              ┌───────────────────────┐
+              │  N Shield Intercepts  │
+              │                       │
+              │  1. Log IP & Port     │
+              │  2. Block via pfctl   │
+              │  3. Send False Flag   │
+              │  4. Activate Tarpit   │
+              │  5. Counter-Scan IP   │
+              │  6. Resolve ISP       │
+              └───────────┬───────────┘
+                          │
+                          ▼
+              ┌───────────────────────┐
+              │   Tactical Console    │
+              │                       │
+              │  Live threat data     │
+              │  Attacker profile     │
+              │  ISP Abuse Report     │
+              └───────────────────────┘
+```
+
+### Defense Levels
+
+| Level | Name | Actions |
+|-------|------|---------|
+| 1 | **Passive** | Log the connection, alert the user |
+| 2 | **Active** | Log + block IP at kernel level (`pfctl`) |
+| 3 | **Aggressive** | Log + block + False Flag banner + Tarpit + Counter-scan + ISP report |
+
+> ⚠️ **Legal Note:** N Shield does NOT perform any illegal "hack-back" actions. All countermeasures are defensive in nature: blocking, logging, deception, and ISP reporting. The tarpit operates only on connections the attacker initiated.
+
+---
+
 ## Installation
 
 ### Download
@@ -80,6 +155,13 @@ npm run app:build
 ---
 
 ## Screenshots
+
+### 🔥 Firewall & Active Defense
+> Real-time protection score, auto-configuration, honeypot controls, and tactical console
+
+<p align="center">
+  <img src="docs/firewall.png" alt="Firewall Panel" width="900" />
+</p>
 
 ### 🔒 Security Scanner
 > 15 checks with severity levels (Critical, High, Medium, Info) and a global security score
@@ -117,31 +199,39 @@ npm run app:build
 |-------|-----------|
 | **Runtime** | Electron 33 |
 | **Frontend** | React 19 + Vite 6 |
-| **Styling** | Vanilla CSS (custom design system) |
+| **Styling** | Vanilla CSS (custom dark design system, glassmorphism) |
 | **Icons** | Lucide React |
 | **Build** | electron-builder → `.dmg` (ARM64) |
 | **IPC** | Node.js main process ↔ context bridge ↔ React renderer |
+| **Defense** | Node.js `net` module (honeypots) + `pfctl` (kernel firewall) |
 
 ### Architecture
 
 ```
-┌─────────────────────────────────────────────┐
-│                 Electron                     │
-│  ┌──────────┐  ┌──────────┐  ┌───────────┐ │
-│  │ main.js  │←→│preload.js│←→│  React UI │ │
-│  │ (Node)   │  │ (Bridge) │  │  (Vite)   │ │
-│  └──────────┘  └──────────┘  └───────────┘ │
-│       │                            │        │
-│  ┌────┴────┐              ┌────────┴──────┐│
-│  │  macOS  │              │  Components   ││
-│  │ shell   │              │ ┌───────────┐ ││
-│  │ commands│              │ │ Security  │ ││
-│  │ sudo    │              │ │ Cleanup   │ ││
-│  │ diskutil│              │ │ Apps/Brew │ ││
-│  │ brew    │              │ │ Optimizer │ ││
-│  └─────────┘              │ └───────────┘ ││
-│                           └───────────────┘│
-└─────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────┐
+│                     Electron                          │
+│  ┌──────────┐  ┌──────────┐  ┌────────────────────┐ │
+│  │ main.js  │←→│preload.js│←→│     React UI       │ │
+│  │ (Node)   │  │ (Bridge) │  │     (Vite)         │ │
+│  └──────────┘  └──────────┘  └────────────────────┘ │
+│       │                              │               │
+│  ┌────┴──────────┐          ┌────────┴─────────────┐│
+│  │ IPC Backends  │          │     Components       ││
+│  │ ┌───────────┐ │          │ ┌──────────────────┐ ││
+│  │ │ security  │ │          │ │ SecurityPanel    │ ││
+│  │ │ firewall  │ │          │ │ FirewallPanel    │ ││
+│  │ │ defense   │ │←────────→│ │  └─ Attack Radar │ ││
+│  │ │ cleanup   │ │          │ │  └─ Tactical UI  │ ││
+│  │ │ apps      │ │          │ │ CleanupPanel     │ ││
+│  │ │ optimizer │ │          │ │ AppsPanel        │ ││
+│  │ │ startup   │ │          │ │ OptimizerPanel   │ ││
+│  │ └───────────┘ │          │ └──────────────────┘ ││
+│  │               │          └──────────────────────┘│
+│  │  macOS APIs   │                                   │
+│  │  sudo/pfctl   │                                   │
+│  │  socketfilterfw│                                  │
+│  └───────────────┘                                   │
+└──────────────────────────────────────────────────────┘
 ```
 
 ### IPC Handlers
@@ -150,6 +240,17 @@ npm run app:build
 |---------|------------|
 | `shield:scan` | Run 15 security checks |
 | `shield:fix` | Fix a security issue (sudo) |
+| `firewall:status` | Get firewall state, stealth mode, score |
+| `firewall:auto-configure` | Enable firewall + stealth mode |
+| `firewall:toggle` | Toggle firewall, stealth, block-all |
+| `firewall:rules` | List application firewall rules |
+| `firewall:connections` | List active network connections |
+| `firewall:ports` | Scan open local ports |
+| `defense:start` | Start honeypot servers |
+| `defense:stop` | Stop honeypot servers |
+| `defense:status` | Get honeypot state & threat list |
+| `defense:set-level` | Set response level (1-3) |
+| `defense:clear` | Clear threat log |
 | `cleanup:scan` | Scan 8 cleanup categories |
 | `cleanup:clean` | Clean selected categories |
 | `apps:scan` | List installed applications |
@@ -198,7 +299,7 @@ N Shield uses a custom dark design system with glassmorphism effects:
 |-------|-------|-------|
 | `--accent-cyan` | `#00e5ff` | Primary accent (from logo) |
 | `--accent-green` | `#10b981` | Pass / success states |
-| `--accent-red` | `#ef4444` | Fail / error states |
+| `--accent-red` | `#ef4444` | Fail / error / threats |
 | `--accent-orange` | `#f59e0b` | Warnings / dependencies |
 | `--accent-purple` | `#8b5cf6` | Casks / optimize actions |
 | `--bg-primary` | `#060609` | Main background |
@@ -215,15 +316,24 @@ N Shield uses a custom dark design system with glassmorphism effects:
 | Docker shows 1.6GB fixed disk | `docker system df` for reclaimable space only |
 | `ps aux --sort` doesn't work on macOS | `ps -eo pid,pcpu,pmem,comm -r` with `-r` flag |
 | ARD false positive (agent loaded but not running) | Verify with `pgrep -x ARDAgent` |
-| App scan crash with no error | `formatSize` was scoped inside cleanup handler — moved to global |
+| `socketfilterfw` returns "on"/"off" not "enabled"/"disabled" | Regex matches both `/enabled\|on/i` with negative lookahead for "disabled"/"off" |
+| Honeypot state lost on app restart | Persistent JSON config in `app.getPath('userData')` |
+| `status.score` null on initial render crashes React | Optional chaining `status?.score` with nullish coalescing |
 
 ---
 
 ## Roadmap
 
+- [x] Firewall management panel with auto-configuration
+- [x] Active Defense Honeypots (Level 1-3)
+- [x] Tactical Console with live threat tracking
+- [x] ISP Abuse Report generator
+- [x] Persistent honeypot state
 - [ ] Apple notarization for public distribution
 - [ ] Auto-updates via electron-updater
 - [ ] Intel (x86_64) build support
+- [ ] Malware database scanner
+- [ ] VPN status & leak detection
 - [ ] Menubar quick-status widget
 - [ ] Scheduled cleanup tasks
 - [ ] Export security report as PDF
