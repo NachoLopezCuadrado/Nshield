@@ -6,15 +6,17 @@ import CleanupPanel from './components/CleanupPanel';
 import OptimizerPanel from './components/OptimizerPanel';
 import AppsPanel from './components/AppsPanel';
 import FirewallPanel from './components/FirewallPanel';
+import PerfectPanel from './components/PerfectPanel';
 
 function AppContent() {
-  const [activePanel, setActivePanel] = useState('security');
+  const [activePanel, setActivePanel] = useState('perfect');
 
   return (
     <div className="app-layout">
       <div className="titlebar-drag" />
       <Sidebar activePanel={activePanel} onNavigate={setActivePanel} />
       <main className="main-content" data-panel={activePanel}>
+        {activePanel === 'perfect' && <PerfectPanel onNavigate={setActivePanel} />}
         {activePanel === 'security' && <SecurityPanel />}
         {activePanel === 'cleanup' && <CleanupPanel />}
         {activePanel === 'apps' && <AppsPanel />}

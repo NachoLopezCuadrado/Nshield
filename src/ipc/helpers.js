@@ -1,4 +1,4 @@
-const { execSync, exec } = require('child_process');
+const { execSync, execFileSync, exec } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 
@@ -23,15 +23,27 @@ function runCmd(cmd, timeout = 10000) {
 }
 
 // ─── Run command with sudo via osascript ───
+// Only for actions that are NOT in the privileged helper whitelist (see
+// privileged.js), e.g. turning protection OFF. Those must keep asking.
+// execFile + proper AppleScript escaping: no extra shell layer to break out of.
 function runSudo(cmd) {
   try {
-    return execSync(`osascript -e 'do shell script "${cmd.replace(/"/g, '\\"')}" with administrator privileges'`, {
+    const asString = '"' + cmd.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+    return execFileSync('osascript', ['-e', `do shell script ${asString} with administrator privileges`], {
       encoding: 'utf-8',
-      timeout: 30000,
+      timeout: 120000,
     }).trim();
   } catch (e) {
     return `ERROR: ${e.message}`;
   }
+}
+
+// ─── Async shell command (doesn't block the UI while it runs) ───
+function runCmdAsync(cmd, timeout = 60000) {
+  return new Promise((resolve) => {
+    exec(cmd, { encoding: 'utf-8', timeout, env: SHELL_ENV, maxBuffer: 16 * 1024 * 1024, shell: '/bin/bash' },
+      (err, stdout, stderr) => resolve({ ok: !err, code: err ? err.code : 0, stdout: (stdout || '').trim(), stderr: (stderr || '').trim() }));
+  });
 }
 
 // ─── Format bytes to human-readable ───
@@ -46,6 +58,7 @@ function formatSize(bytes) {
 module.exports = {
   runCmd,
   runSudo,
+  runCmdAsync,
   formatSize,
   SHELL_ENV,
 };

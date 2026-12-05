@@ -13,6 +13,7 @@
 </p>
 
 <p align="center">
+  <a href="#-dejar-perfecto-one-click">Dejar perfecto</a> •
   <a href="#features">Features</a> •
   <a href="#active-defense">Active Defense</a> •
   <a href="#installation">Install</a> •
@@ -35,6 +36,8 @@
 **N Shield** is a free, open-source macOS utility that combines **security auditing**, **active network defense**, **firewall management**, **disk cleanup**, **app management**, and **system optimization** into a single, beautifully designed native app.
 
 > Think of it as CleanMyMac meets a Blue Team security suite — but free, open-source, and built for Apple Silicon.
+
+**New:** press **✨ Dejar perfecto** and N Shield cleans, optimizes, hardens and audits your Mac in one go, asking for your password at most once (or never, with the opt-in passwordless mode).
 
 ---
 
@@ -84,6 +87,19 @@
 - **7 optimization actions**: Flush DNS, Free RAM, Rebuild Spotlight, Rebuild Launch Services, Speed up Dock, Speed up Animations, Disable Dashboard
 
 ---
+
+## ✨ Dejar perfecto (one-click)
+
+One button that cleans, optimizes and hardens the Mac, shows live progress and ends with a report: space freed, security score, what was fixed and what is left for you.
+
+- **Cleans only regenerable data**: app caches, logs, temp files and developer caches (Homebrew, npm, yarn, pnpm, Xcode), and only files older than 3–7 days. It never touches Trash, Downloads, Docker volumes, Mail attachments or `.DS_Store`.
+- **Hardens one way only**: firewall + logging, stealth mode, Gatekeeper, automatic security updates (XProtect / config data), guest account off, auto-login off, password right after locking.
+- **Audits like the specialist tools**: malware/adware scan, startup persistence (unsigned or orphaned LaunchAgents/Daemons, items in hidden folders), network hijacks (system proxy, `/etc/hosts`, configuration profiles) and pending macOS updates. Findings are reported, never deleted.
+
+### Password prompts
+
+- Without setup, every run asks for the admin password **once** (all root tasks are batched).
+- **Modo sin contraseña** (opt-in): installs a root-owned helper at `/Library/PrivilegedHelperTools/com.nshield.helper` plus `/etc/sudoers.d/nshield`, letting only your user run only that script. It accepts a fixed list of actions that raise security or are harmless maintenance, so nothing else can abuse it. Anything that lowers protection (turning the firewall off, deleting system files) still asks for the password. Turn it off from the same screen.
 
 ## Active Defense
 
@@ -345,11 +361,15 @@ N Shield uses a custom dark design system with glassmorphism effects:
 - [x] Persistent honeypot state
 - [ ] Apple notarization for public distribution
 - [ ] Auto-updates via electron-updater
-- [ ] Intel (x86_64) build support
-- [ ] Malware database scanner
+- [x] Intel (x86_64) build support
+- [x] Malware database scanner
+- [x] One-click "Dejar perfecto" (clean + optimize + harden + audit with final report)
+- [x] Single password prompt per run + opt-in passwordless helper (fixed whitelist)
+- [x] Persistence audit (unsigned / orphaned LaunchAgents & Daemons)
+- [x] Network hijack checks (system proxy, /etc/hosts, configuration profiles)
 - [ ] VPN status & leak detection
 - [ ] Menubar quick-status widget
-- [ ] Scheduled cleanup tasks
+- [ ] Scheduled "Dejar perfecto" runs (weekly, from the menu bar)
 - [ ] Export security report as PDF
 - [ ] Localization (EN/ES)
 

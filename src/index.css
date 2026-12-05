@@ -1921,3 +1921,122 @@ body {
   color: var(--text-muted);
   font-size: 14px;
 }
+
+/* ── Dejar perfecto ── */
+.perfect-hero {
+  display: flex;
+  gap: 24px;
+  align-items: stretch;
+  flex-wrap: wrap;
+}
+.perfect-button {
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  border: 2px solid var(--border-glow);
+  background: radial-gradient(circle at 30% 30%, rgba(0, 229, 255, 0.35), rgba(0, 184, 212, 0.08) 70%);
+  color: var(--text-primary);
+  font-size: 18px;
+  font-weight: 700;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  box-shadow: 0 0 40px var(--accent-cyan-glow);
+  transition: transform 0.15s ease, box-shadow 0.2s ease;
+  flex-shrink: 0;
+}
+.perfect-button:hover:not(:disabled) {
+  transform: scale(1.04);
+  box-shadow: 0 0 60px var(--accent-cyan-glow);
+}
+.perfect-button:disabled { cursor: progress; }
+.perfect-button.running { animation: perfect-pulse 1.6s ease-in-out infinite; }
+@keyframes perfect-pulse {
+  0%, 100% { box-shadow: 0 0 30px var(--accent-cyan-glow); }
+  50% { box-shadow: 0 0 70px var(--accent-cyan-glow); }
+}
+.perfect-priv {
+  flex: 1;
+  min-width: 280px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-active);
+  border-radius: 12px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  justify-content: center;
+}
+.perfect-priv.on { border-color: var(--accent-green); }
+.perfect-priv p { color: var(--text-secondary); font-size: 13px; line-height: 1.5; margin: 0; }
+.perfect-priv-head { display: flex; align-items: center; gap: 8px; }
+.perfect-pill {
+  margin-left: auto;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  color: var(--text-accent);
+}
+.perfect-priv.on .perfect-pill { color: var(--accent-green); }
+.perfect-summary {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-top: 20px;
+}
+.perfect-stat {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent-cyan);
+}
+.perfect-stat-value { font-size: 22px; font-weight: 700; color: var(--text-primary); }
+.perfect-stat-label { font-size: 12px; color: var(--text-secondary); }
+.perfect-box {
+  margin-top: 16px;
+  border-radius: 12px;
+  padding: 14px 18px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+}
+.perfect-box.ok { border-color: rgba(16, 185, 129, 0.4); }
+.perfect-box.warn { border-color: rgba(245, 158, 11, 0.4); }
+.perfect-box h3 { font-size: 14px; margin: 0 0 8px; }
+.perfect-box ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.perfect-box li { font-size: 13px; color: var(--text-secondary); display: flex; flex-direction: column; gap: 2px; }
+.perfect-box li strong { color: var(--text-primary); }
+.perfect-link {
+  align-self: flex-start;
+  background: none;
+  border: none;
+  color: var(--accent-cyan);
+  cursor: pointer;
+  padding: 0;
+  font-size: 12px;
+}
+.perfect-steps { margin-top: 20px; display: flex; flex-direction: column; gap: 16px; }
+.perfect-group { display: flex; flex-direction: column; gap: 6px; }
+.perfect-step {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+}
+.perfect-step.running { border-color: var(--border-glow); }
+.perfect-step-info { flex: 1; min-width: 0; }
+.perfect-step-label { font-size: 14px; }
+.perfect-step-detail { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+.perfect-findings { margin: 6px 0 0; padding-left: 16px; font-size: 12px; color: var(--text-secondary); }
+.perfect-findings code { font-size: 11px; color: var(--text-accent); word-break: break-all; }

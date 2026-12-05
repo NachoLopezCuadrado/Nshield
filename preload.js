@@ -1,9 +1,22 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('macshield', {
+  // "Dejar perfecto" (one-click)
+  perfectRun: () => ipcRenderer.invoke('perfect:run'),
+  onPerfectProgress: (cb) => {
+    const listener = (_, msg) => cb(msg);
+    ipcRenderer.on('perfect:progress', listener);
+    return () => ipcRenderer.removeListener('perfect:progress', listener);
+  },
+
+  // Passwordless mode (root helper with fixed actions)
+  privStatus: () => ipcRenderer.invoke('priv:status'),
+  privInstall: () => ipcRenderer.invoke('priv:install'),
+  privUninstall: () => ipcRenderer.invoke('priv:uninstall'),
+
   // Security
   securityScan: () => ipcRenderer.invoke('shield:scan'),
-  securityFix: (fixCmd) => ipcRenderer.invoke('shield:fix', fixCmd),
+  securityFix: (checkIds) => ipcRenderer.invoke('shield:fix', checkIds),
 
   // Cleanup
   cleanupScan: () => ipcRenderer.invoke('cleanup:scan'),

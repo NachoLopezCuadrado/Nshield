@@ -228,9 +228,9 @@ function registerCleanupHandlers(ipcMain, app) {
             case 'docker':
               runCmd('docker container prune -f 2>/dev/null', 15000);
               runCmd('docker image prune -af 2>/dev/null', 30000);
-              runCmd('docker volume prune -af 2>/dev/null', 15000);
+              // Volumes are NOT pruned: they hold real data (databases, etc.).
               runCmd('docker builder prune -af 2>/dev/null', 30000);
-              runCmd('docker system prune -af --volumes 2>/dev/null', 60000);
+              runCmd('docker system prune -af 2>/dev/null', 60000);
               results.push({ id, success: true });
               break;
             case 'trash': {
