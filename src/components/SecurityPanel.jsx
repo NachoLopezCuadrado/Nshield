@@ -248,7 +248,7 @@ export default function SecurityPanel() {
   const runFix = async (check) => {
     setFixing(check.id);
     try {
-      const result = await window.macshield.securityFix(check.fixCmd);
+      const result = await window.macshield.securityFix(check.id);
       if (result.success) {
         setToast({ type: 'success', message: `✅ ${check.name} corregido correctamente` });
         setTimeout(runScan, 1000);
@@ -273,17 +273,15 @@ export default function SecurityPanel() {
     let successCount = 0;
     let errors = [];
 
-    for (const check of fixableChecks) {
-      try {
-        const result = await window.macshield.securityFix(check.fixCmd);
-        if (result.success) {
-          successCount++;
-        } else {
-          errors.push(check.name);
-        }
-      } catch (e) {
-        errors.push(check.name);
+    // One call for all fixes → a single password prompt at most
+    try {
+      const batch = await window.macshield.securityFix(fixableChecks.map(c => c.id));
+      for (const check of fixableChecks) {
+        if (batch.results && batch.results[check.id] && batch.results[check.id].success) successCount++;
+        else errors.push(check.name);
       }
+    } catch (e) {
+      errors = fixableChecks.map(c => c.name);
     }
 
     if (errors.length === 0) {

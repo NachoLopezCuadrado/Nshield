@@ -6,6 +6,8 @@ const { registerStartupHandlers } = require('./startup');
 const { registerMalwareHandlers } = require('./malware');
 const { registerFirewallHandlers } = require('./firewall');
 const { registerDefenseHandlers } = require('./defense');
+const { registerPrivilegedHandlers } = require('./privileged');
+const { registerPerfectHandlers } = require('./perfect');
 const scanCache = require('../cache/ScanCache');
 
 // ─── Register all IPC handlers ───
@@ -18,6 +20,8 @@ function registerAllHandlers(ipcMain, app) {
   registerMalwareHandlers(ipcMain, app);
   registerFirewallHandlers(ipcMain, app);
   registerDefenseHandlers(ipcMain, app);
+  registerPrivilegedHandlers(ipcMain, app);
+  registerPerfectHandlers(ipcMain, app);
 
   // ─── Cache control ───
   ipcMain.handle('cache:clear', async () => {

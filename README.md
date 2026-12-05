@@ -85,6 +85,19 @@
 
 ---
 
+## ✨ Dejar perfecto (one-click)
+
+One button that cleans, optimizes and hardens the Mac, shows live progress and ends with a report: space freed, security score, what was fixed and what is left for you.
+
+- **Cleans only regenerable data**: app caches, logs, temp files and developer caches (Homebrew, npm, yarn, pnpm, Xcode), and only files older than 3–7 days. It never touches Trash, Downloads, Docker volumes, Mail attachments or `.DS_Store`.
+- **Hardens one way only**: firewall + logging, stealth mode, Gatekeeper, automatic security updates (XProtect / config data), guest account off, auto-login off, password right after locking.
+- **Audits like the specialist tools**: malware/adware scan, startup persistence (unsigned or orphaned LaunchAgents/Daemons, items in hidden folders), network hijacks (system proxy, `/etc/hosts`, configuration profiles) and pending macOS updates. Findings are reported, never deleted.
+
+### Password prompts
+
+- Without setup, every run asks for the admin password **once** (all root tasks are batched).
+- **Modo sin contraseña** (opt-in): installs a root-owned helper at `/Library/PrivilegedHelperTools/com.nshield.helper` plus `/etc/sudoers.d/nshield`, letting only your user run only that script. It accepts a fixed list of actions that raise security or are harmless maintenance, so nothing else can abuse it. Anything that lowers protection (turning the firewall off, deleting system files) still asks for the password. Turn it off from the same screen.
+
 ## Active Defense
 
 N Shield transforms passive macOS security into **Active Tactical Intelligence**. Instead of simply blocking connections, N Shield attracts attackers into carefully designed traps, analyzes their behavior, and neutralizes them.

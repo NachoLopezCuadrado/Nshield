@@ -1,7 +1,8 @@
 import React from 'react';
-import { Shield, Trash2, Rocket, Cpu, Package, Flame } from 'lucide-react';
+import { Shield, Trash2, Rocket, Cpu, Package, Flame, WandSparkles } from 'lucide-react';
 
 const navItems = [
+  { id: 'perfect', label: 'Dejar perfecto', icon: WandSparkles },
   { id: 'security', label: 'Seguridad', icon: Shield },
   { id: 'cleanup', label: 'Limpieza', icon: Trash2 },
   { id: 'apps', label: 'Aplicaciones', icon: Package },

@@ -1,4 +1,5 @@
 const { runCmd, runSudo } = require('./helpers');
+const { runPrivileged } = require('./privileged');
 
 // ─── IPC: OPTIMIZER STATS ───
 function registerOptimizerHandlers(ipcMain, app) {
@@ -80,12 +81,14 @@ function registerOptimizerHandlers(ipcMain, app) {
   ipcMain.handle('optimizer:run', async (_, action) => {
     try {
       switch (action) {
-        case 'flush-dns':
-          runSudo('dscacheutil -flushcache && killall -HUP mDNSResponder');
-          return { success: true, message: 'DNS cache flushed' };
-        case 'purge-ram':
-          runSudo('purge');
-          return { success: true, message: 'RAM liberada' };
+        case 'flush-dns': {
+          const r = await runPrivileged(['flush-dns']);
+          return { success: r.success, message: r.cancelled ? 'Cancelado' : r.success ? 'Caché DNS vaciada' : 'No se pudo vaciar la caché DNS' };
+        }
+        case 'purge-ram': {
+          const r = await runPrivileged(['purge-ram']);
+          return { success: r.success, message: r.cancelled ? 'Cancelado' : r.success ? 'RAM liberada' : 'No se pudo liberar la RAM' };
+        }
         case 'rebuild-spotlight':
           runSudo('mdutil -E /');
           return { success: true, message: 'Spotlight rebuild iniciado' };

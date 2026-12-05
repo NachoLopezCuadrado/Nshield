@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { runCmd, runSudo } = require('./helpers');
+const { runPrivileged } = require('./privileged');
 const scanCache = require('../cache/ScanCache');
 const TTL = require('../cache/cache-config');
 
@@ -45,7 +46,7 @@ function registerSecurityHandlers(ipcMain, app) {
         category: 'critical',
         pass: gk.includes('enabled'),
         detail: gk,
-        fixable: false,
+        fixable: !gk.includes('enabled'),
       });
 
       // 4. Firewall
@@ -57,7 +58,6 @@ function registerSecurityHandlers(ipcMain, app) {
         pass: fw.includes('enabled'),
         detail: fw,
         fixable: true,
-        fixCmd: `${FW} --setglobalstate on`,
       });
 
       // 5. Stealth Mode
@@ -70,7 +70,6 @@ function registerSecurityHandlers(ipcMain, app) {
         pass: stealthOn,
         detail: stealth,
         fixable: !stealthOn,
-        fixCmd: `${FW} --setstealthmode on`,
       });
 
       // 6. Find My Mac
@@ -94,7 +93,6 @@ function registerSecurityHandlers(ipcMain, app) {
         pass: autoLoginOff,
         detail: autoLoginOff ? 'Desactivado (correcto)' : `Auto-login activo: ${autoLogin}`,
         fixable: !autoLoginOff,
-        fixCmd: 'defaults delete /Library/Preferences/com.apple.loginwindow autoLoginUser',
       });
 
       // 8. DNS seguro
@@ -108,7 +106,6 @@ function registerSecurityHandlers(ipcMain, app) {
         pass: secureDns,
         detail: `DNS primario: ${dnsFirst}`,
         fixable: true,
-        fixCmd: 'networksetup -setdnsservers Wi-Fi 1.1.1.1 1.0.0.1 2606:4700:4700::1111 2606:4700:4700::1001',
       });
 
       // 9. Remote Management OFF
@@ -148,7 +145,6 @@ function registerSecurityHandlers(ipcMain, app) {
         pass: autoUpdates.includes('1'),
         detail: autoUpdates.includes('1') ? 'Activadas' : 'Desactivadas',
         fixable: true,
-        fixCmd: 'defaults write /Library/Preferences/com.apple.SoftwareUpdate AutomaticCheckEnabled -bool true',
       });
 
       // 12. Password on wake
@@ -160,7 +156,6 @@ function registerSecurityHandlers(ipcMain, app) {
         pass: passWake.includes('1'),
         detail: passWake.includes('1') ? 'Activado' : 'Desactivado',
         fixable: true,
-        fixCmd: 'defaults write com.apple.screensaver askForPassword -int 1 && defaults write com.apple.screensaver askForPasswordDelay -int 0',
       });
 
       // 13. TeamViewer check
@@ -194,7 +189,72 @@ function registerSecurityHandlers(ipcMain, app) {
         pass: parseInt(lockDelay) === 0,
         detail: parseInt(lockDelay) === 0 ? 'Inmediato (0 seg)' : `Delay: ${lockDelay} seg`,
         fixable: true,
-        fixCmd: 'defaults write com.apple.screensaver askForPasswordDelay -int 0',
+      });
+
+      // 16. Guest account
+      const guest = runCmd('defaults read /Library/Preferences/com.apple.loginwindow GuestEnabled 2>/dev/null || echo "0"');
+      const guestOff = !guest.trim().startsWith('1');
+      checks.push({
+        id: 'guest',
+        name: 'Cuenta de invitado desactivada',
+        category: 'medium',
+        pass: guestOff,
+        detail: guestOff ? 'Desactivada (correcto)' : 'Activada — cualquiera puede usar el Mac sin contraseña',
+        fixable: !guestOff,
+      });
+
+      // 17. Proxy hijack (adware sets system proxies / PAC files)
+      const proxy = runCmd('scutil --proxy 2>/dev/null');
+      const proxyOn = /(HTTPEnable|HTTPSEnable|SOCKSEnable|ProxyAutoConfigEnable)\s*:\s*1/.test(proxy);
+      checks.push({
+        id: 'proxy',
+        name: 'Sin proxy de sistema sospechoso',
+        category: 'high',
+        pass: !proxyOn,
+        detail: proxyOn ? 'Hay un proxy/PAC configurado. Si no lo pusiste tú, revísalo en Ajustes > Red.' : 'Sin proxy configurado',
+        fixable: false,
+      });
+
+      // 18. Configuration profiles (adware abuses them to lock browser settings)
+      const profiles = runCmd('profiles list 2>/dev/null');
+      const profileCount = (profiles.match(/profileIdentifier/g) || []).length;
+      checks.push({
+        id: 'profiles',
+        name: 'Perfiles de configuración',
+        category: 'info',
+        pass: profileCount === 0,
+        detail: profileCount === 0 ? 'Ninguno instalado' : `${profileCount} perfil(es) instalado(s). Revísalos en Ajustes > General > Gestión de dispositivos.`,
+        fixable: false,
+      });
+
+      // 19. /etc/hosts tampering
+      let hostsExtra = [];
+      try {
+        hostsExtra = fs.readFileSync('/etc/hosts', 'utf-8').split('\n')
+          .map(l => l.trim())
+          .filter(l => l && !l.startsWith('#'))
+          .filter(l => !/^(127\.0\.0\.1|::1|255\.255\.255\.255|fe80::1%lo0)\s+(localhost|broadcasthost)\b/.test(l));
+      } catch {}
+      checks.push({
+        id: 'hosts',
+        name: 'Archivo hosts sin redirecciones',
+        category: 'medium',
+        pass: hostsExtra.length === 0,
+        detail: hostsExtra.length === 0 ? 'Limpio' : `Entradas extra: ${hostsExtra.slice(0, 5).join(' | ')}`,
+        fixable: false,
+      });
+
+      // 20. Remote Login / Screen Sharing listening
+      const ssh = runCmd('lsof -nP -iTCP:22 -sTCP:LISTEN 2>/dev/null | wc -l').trim();
+      const vnc = runCmd('lsof -nP -iTCP:5900 -sTCP:LISTEN 2>/dev/null | wc -l').trim();
+      const remoteOn = parseInt(ssh) > 0 || parseInt(vnc) > 0;
+      checks.push({
+        id: 'remoteaccess',
+        name: 'Acceso remoto (SSH / Compartir pantalla) cerrado',
+        category: 'high',
+        pass: !remoteOn,
+        detail: remoteOn ? 'Hay un servicio de acceso remoto escuchando. Desactívalo en Ajustes > General > Compartir si no lo usas.' : 'Cerrado',
+        fixable: false,
       });
 
       scanCache.set('shield:scan', checks, TTL['shield:scan']);
@@ -205,10 +265,51 @@ function registerSecurityHandlers(ipcMain, app) {
   });
 
   // ─── IPC: SECURITY FIX ───
-  ipcMain.handle('shield:fix', async (_, fixCmd) => {
+  // Accepts check ids (never raw commands from the renderer). Root fixes are
+  // batched into ONE privileged call → at most one password prompt (none with
+  // passwordless mode). User-level fixes run as the user (writing them as root
+  // would change root's preferences, not yours).
+  ipcMain.handle('shield:fix', async (_, idOrIds) => {
+    const ids = Array.isArray(idOrIds) ? idOrIds : [idOrIds];
+    const PRIV = {
+      firewall: 'firewall-on',
+      stealth: 'stealth-on',
+      gatekeeper: 'gatekeeper-on',
+      autologin: 'autologin-off',
+      autoupdates: 'autoupdates-on',
+      guest: 'guest-off',
+    };
+    const USER = {
+      passwake: 'defaults write com.apple.screensaver askForPassword -int 1 && defaults write com.apple.screensaver askForPasswordDelay -int 0',
+      lockdelay: 'defaults write com.apple.screensaver askForPasswordDelay -int 0',
+    };
+    const results = {};
     try {
-      const result = runSudo(fixCmd);
-      return { success: !result.startsWith('ERROR'), message: result };
+      for (const id of ids) {
+        if (USER[id]) {
+          const out = runCmd(USER[id]);
+          results[id] = { success: !/error|failed/i.test(out), message: out || 'OK' };
+        }
+      }
+      if (ids.includes('dns')) {
+        // Changes network config → keep the explicit prompt (not in passwordless whitelist).
+        const out = runSudo('networksetup -setdnsservers Wi-Fi 1.1.1.1 1.0.0.1 2606:4700:4700::1111 2606:4700:4700::1001');
+        results.dns = { success: !out.startsWith('ERROR'), message: out };
+      }
+      const privIds = ids.filter((id) => PRIV[id]);
+      if (privIds.length) {
+        const r = await runPrivileged(privIds.map((id) => PRIV[id]));
+        for (const id of privIds) {
+          const x = r.results[PRIV[id]];
+          results[id] = r.cancelled
+            ? { success: false, message: 'Cancelado' }
+            : { success: !!(x && x.ok), message: (x && x.output) || '' };
+        }
+      }
+      for (const id of ids) if (!results[id]) results[id] = { success: false, message: 'Este ajuste no se puede corregir automáticamente' };
+      scanCache.invalidate('shield:scan');
+      if (!Array.isArray(idOrIds)) return results[idOrIds];
+      return { success: Object.values(results).every((r) => r.success), results };
     } catch (e) {
       return { success: false, message: e.message };
     }

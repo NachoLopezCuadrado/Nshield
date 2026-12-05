@@ -1,5 +1,6 @@
 const path = require('path');
 const { runCmd, runSudo, SHELL_ENV } = require('./helpers');
+const { runPrivileged } = require('./privileged');
 
 const FW = '/usr/libexec/ApplicationFirewall/socketfilterfw';
 
@@ -54,9 +55,13 @@ function registerFirewallHandlers(ipcMain, app) {
   // ─── 2. Toggle Firewall ───
   ipcMain.handle('firewall:toggle', async (_, enable) => {
     try {
-      const flag = enable ? 'on' : 'off';
-      const result = runSudo(`${FW} --setglobalstate ${flag}`);
-      const success = !result.startsWith('ERROR');
+      // Turning ON is whitelisted (no prompt in passwordless mode); OFF always asks.
+      let success;
+      if (enable) {
+        success = (await runPrivileged(['firewall-on'])).success;
+      } else {
+        success = !runSudo(`${FW} --setglobalstate off`).startsWith('ERROR');
+      }
       return { success, enabled: enable && success };
     } catch (e) {
       return { success: false, error: e.message };
@@ -66,9 +71,12 @@ function registerFirewallHandlers(ipcMain, app) {
   // ─── 3. Stealth Mode ───
   ipcMain.handle('firewall:stealth', async (_, enable) => {
     try {
-      const flag = enable ? 'on' : 'off';
-      const result = runSudo(`${FW} --setstealthmode ${flag}`);
-      const success = !result.startsWith('ERROR');
+      let success;
+      if (enable) {
+        success = (await runPrivileged(['stealth-on'])).success;
+      } else {
+        success = !runSudo(`${FW} --setstealthmode off`).startsWith('ERROR');
+      }
       return { success, enabled: enable && success };
     } catch (e) {
       return { success: false, error: e.message };
@@ -246,29 +254,18 @@ function registerFirewallHandlers(ipcMain, app) {
       const blockAllRaw = runCmd(`${FW} --getblockall`);
       const blockAllEnabled = /enabled|on/i.test(blockAllRaw) && !/disabled|off/i.test(blockAllRaw);
 
-      // 1. Enable firewall if disabled
-      if (!firewallEnabled) {
-        const result = runSudo(`${FW} --setglobalstate on`);
-        if (!result.startsWith('ERROR')) {
-          actions.push('firewall_enabled');
-        }
+      // 1+2. Firewall + stealth in ONE privileged call (one prompt at most)
+      const wanted = [];
+      if (!firewallEnabled) wanted.push('firewall-on');
+      if (!stealthEnabled) wanted.push('stealth-on');
+      if (wanted.length) {
+        const r = await runPrivileged(wanted);
+        if (r.results['firewall-on'] && r.results['firewall-on'].ok) actions.push('firewall_enabled');
+        if (r.results['stealth-on'] && r.results['stealth-on'].ok) actions.push('stealth_enabled');
       }
 
-      // 2. Enable stealth mode if disabled
-      if (!stealthEnabled) {
-        const result = runSudo(`${FW} --setstealthmode on`);
-        if (!result.startsWith('ERROR')) {
-          actions.push('stealth_enabled');
-        }
-      }
-
-      // 3. Disable block-all if it's on (too aggressive for most users)
-      if (blockAllEnabled) {
-        const result = runSudo(`${FW} --setblockall off`);
-        if (!result.startsWith('ERROR')) {
-          actions.push('block_all_disabled');
-        }
-      }
+      // 3. Block-all is left as the user set it: turning it OFF would lower security.
+      if (blockAllEnabled) actions.push('block_all_kept');
 
       if (actions.length === 0) {
         actions.push('already_optimal');
