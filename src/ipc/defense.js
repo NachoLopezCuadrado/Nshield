@@ -1,5 +1,6 @@
 const net = require('net');
 const { runCmd, runSudo } = require('./helpers');
+const { pfBlockScript } = require('./shell-safe');
 const { exec } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -43,17 +44,13 @@ async function getGeoIp(ip) {
 }
 
 async function blockIp(ip) {
-  // Usa el firewall de macOS para bloquear la IP agresivamente
+  // Bloquea la IP con pf. Las reglas van por stdin, sin archivo temporal en /tmp
+  // (ver shell-safe.js), y la IP se valida antes de llegar al comando de root.
   try {
-    const anchorFile = '/tmp/nshield_pf_rules.conf';
-    const anchorContent = `table <nshield_blocked> persist\nblock drop in quick from <nshield_blocked> to any\nblock drop out quick from any to <nshield_blocked>`;
-    const fs = require('fs');
-    fs.writeFileSync(anchorFile, anchorContent);
-    // Carga ancla y añade IP
-    await runSudo(`pfctl -a com.nshield -f ${anchorFile} 2>/dev/null; pfctl -a com.nshield -t nshield_blocked -T add ${ip} 2>/dev/null; pfctl -e 2>/dev/null`);
-    return true;
+    const out = await runSudo(pfBlockScript(ip));
+    return !String(out).startsWith('ERROR');
   } catch (e) {
-    console.error("PF Block Error:", e);
+    console.error('PF Block Error:', e.message);
     return false;
   }
 }
