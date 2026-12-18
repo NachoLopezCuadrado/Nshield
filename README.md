@@ -405,3 +405,8 @@ This project is licensed under the MIT License — see the [LICENSE](LICENSE) fi
 <p align="center">
   Made with 🖤 in Madrid by <a href="https://github.com/NachoLopezCuadrado">Nacho López Cuadrado</a>
 </p>
+
+
+---
+
+⭐ **Found it useful?** Star this repo and [follow @NachoLopezCuadrado](https://github.com/NachoLopezCuadrado) on GitHub to get new releases and tools in your feed.
