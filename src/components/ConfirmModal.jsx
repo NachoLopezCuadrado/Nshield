@@ -8,7 +8,10 @@ export default function ConfirmModal({
   items = [], 
   onConfirm, 
   onCancel, 
-  variant = 'danger' 
+  variant = 'danger',
+  children = null,
+  confirmDisabled = false,
+  confirmText = 'Confirmar',
 }) {
   const [mounted, setMounted] = useState(false);
 
@@ -152,6 +155,8 @@ export default function ConfirmModal({
     background: borderColor,
     color: '#fff',
     boxShadow: `0 0 20px ${glowColor}`,
+    opacity: confirmDisabled ? 0.4 : 1,
+    cursor: confirmDisabled ? 'not-allowed' : 'pointer',
   };
 
   const handleClose = () => {
@@ -159,7 +164,7 @@ export default function ConfirmModal({
   };
 
   const handleConfirm = () => {
-    if (onConfirm) onConfirm();
+    if (onConfirm && !confirmDisabled) onConfirm();
   };
 
   const handleBackdropClick = (e) => {
@@ -216,6 +221,7 @@ export default function ConfirmModal({
                 ))}
               </div>
             )}
+            {children}
           </div>
 
           {/* Footer */}
@@ -235,16 +241,19 @@ export default function ConfirmModal({
             <button
               style={confirmButtonStyle}
               onClick={handleConfirm}
+              disabled={confirmDisabled}
               onMouseEnter={(e) => {
+                if (confirmDisabled) return;
                 e.target.style.opacity = '0.9';
                 e.target.style.transform = 'translateY(-1px)';
               }}
               onMouseLeave={(e) => {
+                if (confirmDisabled) return;
                 e.target.style.opacity = '1';
                 e.target.style.transform = 'translateY(0)';
               }}
             >
-              Confirmar
+              {confirmText}
             </button>
           </div>
         </div>
