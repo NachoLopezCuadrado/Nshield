@@ -16,6 +16,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { runCmdAsync, formatSize } = require('./helpers');
+const { oldCachesCmd, oldLogsCmd } = require('./clean-old');
 const { runPrivileged, helperStatus } = require('./privileged');
 const { scanMalware } = require('./malware');
 const egress = require('./egress');
@@ -153,19 +154,13 @@ async function runPerfect(send) {
   };
 
   // 1. Caches: old files only, skipping system caches that hold sync/account state.
+  //    Same command as Limpieza › Cachés (src/ipc/clean-old.js).
   const cacheDir = path.join(H, 'Library', 'Caches');
-  await cleanStep('caches', [cacheDir],
-    `find ${q(cacheDir)} -mindepth 1 \\( -name CloudKit -o -name com.apple.bird -o -name com.apple.akd ` +
-    `-o -name FamilyCircle -o -name com.apple.HomeKit -o -name com.apple.containermanagerd ` +
-    `-o -name com.apple.nsurlsessiond -o -name com.apple.ap.adprivacyd \\) -prune ` +
-    `-o -type f -mtime +3 -delete 2>/dev/null; ` +
-    `find ${q(cacheDir)} -mindepth 2 -type d -empty -delete 2>/dev/null; true`);
+  await cleanStep('caches', [cacheDir], oldCachesCmd(cacheDir));
 
-  // 2. Logs + crash reports > 7 days
+  // 2. Logs + crash reports > 7 days (same command as Limpieza › Logs)
   const logsDir = path.join(H, 'Library', 'Logs');
-  await cleanStep('logs', [logsDir],
-    `find ${q(logsDir)} -mindepth 1 -type f -mtime +7 -delete 2>/dev/null; ` +
-    `find ${q(logsDir)} -mindepth 2 -type d -empty -delete 2>/dev/null; true`);
+  await cleanStep('logs', [logsDir], oldLogsCmd(logsDir));
 
   // 3. Per-user temp dir, regular files > 3 days (sockets/locks untouched)
   const tmp = os.tmpdir();
