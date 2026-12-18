@@ -7,6 +7,7 @@
 // Nada es una caja negra: cada punto de sospecha deja un motivo legible.
 
 const net = require('net');
+const path = require('path');
 
 // ─── Parsers ────────────────────────────────────────────────────────────────
 
@@ -439,8 +440,83 @@ function judgeProcess(conns) {
 
 function worse(a, b) { return RANK[a] >= RANK[b] ? a : b; }
 
+// ─── Cerrar procesos: qué PID se puede cerrar y cómo se agrupan ──────────────
+//
+// 18-dic: «Cerrar proceso» mandaba SIGTERM a todos los PID de una fila, y las
+// filas se agrupaban por ejecutable: todos los node del Mac (conectores MCP de
+// Claude, servidores de desarrollo, puentes de launchd) caían juntos. Ahora:
+//  • los intérpretes se agrupan por línea de comandos completa, no por ejecutable;
+//  • se cierra un solo PID, elegido viendo su comando;
+//  • nunca se cierran Claude ni sus hijos, ni trabajos de launchd del usuario.
+
+const INTERPRETERS = /^(node|nodejs|python[\d.]*|bun|deno|ruby|java|perl|php|osascript|bash|zsh|sh|dash|fish)$/i;
+
+// `ps -axww -o pid=,ppid=,args=` → Map(pid → { pid, ppid, args })
+function parsePsTree(out) {
+  const tree = new Map();
+  for (const line of String(out || '').split('\n')) {
+    const m = line.match(/^\s*(\d+)\s+(\d+)\s(.*)$/);
+    if (m) tree.set(parseInt(m[1], 10), { pid: parseInt(m[1], 10), ppid: parseInt(m[2], 10), args: m[3].trim() });
+  }
+  return tree;
+}
+
+// `launchctl list` → Map(pid → label) de los trabajos de launchd (no las apps abiertas a mano).
+function parseLaunchctlList(out) {
+  const jobs = new Map();
+  for (const line of String(out || '').split('\n')) {
+    const m = line.match(/^\s*(\d+)\s+\S+\s+(\S+)\s*$/);
+    if (m && !/^application\./.test(m[2])) jobs.set(parseInt(m[1], 10), m[2]);
+  }
+  return jobs;
+}
+
+function isInterpreter(exe) {
+  return !!exe && INTERPRETERS.test(path.basename(exe));
+}
+
+// Clave de agrupación de filas: los intérpretes, por comando completo.
+function groupKey(exe, args, pid, command) {
+  if (!exe) return `cmd:${command}:${pid}`;
+  return isInterpreter(exe) ? `${exe}\u0000${args || pid}` : exe;
+}
+
+// "node /opt/homebrew/bin/npm exec @playwright/mcp" → "npm exec @playwright/mcp"
+function scriptLabel(args, exe) {
+  let rest = String(args || '');
+  if (exe && rest.startsWith(exe)) rest = rest.slice(exe.length);
+  else rest = rest.replace(/^\S+/, '');
+  const words = rest.trim().split(/\s+/).filter((w) => w && !w.startsWith('-')).slice(0, 3)
+    .map((w, i) => (i === 0 && w.includes('/') ? path.basename(w) : w));
+  const label = words.join(' ');
+  return label.length > 60 ? `${label.slice(0, 57)}…` : label;
+}
+
+const CLAUDE_PROC = /\/Claude\.app\/|(^|\/)disclaimer(\s|$)|\/claude\/versions\/|(^|\/)claude(\s|$)/;
+
+// ¿Se puede cerrar este PID? Mira el propio proceso y toda su cadena de padres.
+function killGuard(pid, tree, { jobs = new Map(), selfPid = -1, selfPpid = -1 } = {}) {
+  pid = Number(pid);
+  if (!Number.isInteger(pid) || pid <= 1) return { allowed: false, reason: 'Es un proceso del sistema' };
+  if (pid === selfPid || pid === selfPpid) return { allowed: false, reason: 'Es el propio N Shield' };
+  if (!tree.has(pid)) return { allowed: false, reason: 'El proceso ya no existe' };
+  const seen = new Set();
+  for (let cur = tree.get(pid); cur && cur.pid > 1 && !seen.has(cur.pid); cur = tree.get(cur.ppid)) {
+    seen.add(cur.pid);
+    if (CLAUDE_PROC.test(cur.args)) {
+      return { allowed: false, reason: cur.pid === pid ? 'Es de Claude: ciérralo desde la propia app' : 'Depende de Claude (p. ej. un conector MCP): si lo cierras, Claude pierde esa herramienta' };
+    }
+    if (cur.pid === selfPid) return { allowed: false, reason: 'Lo ha abierto N Shield' };
+    if (jobs.has(cur.pid)) {
+      if (/^com\.apple\./.test(jobs.get(cur.pid))) return { allowed: false, reason: `Es un servicio de macOS (${jobs.get(cur.pid)})` };
+      return { allowed: false, reason: `Lo arranca launchd (${jobs.get(cur.pid)}): se volvería a abrir o dejaría de funcionar ese servicio. Desactívalo en su app o en Ajustes › General › Ítems de inicio` };
+    }
+  }
+  return { allowed: true, reason: null };
+}
+
 module.exports = {
-  parseLsofF, parseLsofTxt, parseNettop, uploadRates, parsePs, parseCodesign, parseSpctl, parseRdap,
+  parseLsofF, parseLsofTxt, parsePsTree, parseLaunchctlList, isInterpreter, groupKey, scriptLabel, killGuard, INTERPRETERS, parseNettop, uploadRates, parsePs, parseCodesign, parseSpctl, parseRdap,
   ipScope, SCOPE_LABEL, pathFacts, processFindings, trustedSigner, judgeConnection, judgeProcess, worse,
   matchVendorFor, matchDest, isTracker,
   VENDORS, INFRA, TRACKERS, SUSPICIOUS_PORTS, BROWSERS, SYNC_APPS, DEV_TOOLS, VERDICT, RANK, BIG_UPLOAD_BYTES,

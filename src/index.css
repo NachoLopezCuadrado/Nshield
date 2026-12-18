@@ -2101,3 +2101,15 @@ body {
   .eg-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .eg-proc-head { grid-template-columns: 16px 28px minmax(0, 1fr) 70px 70px 50px 110px; gap: 8px; }
 }
+
+/* Confirmación de «Cerrar proceso»: un PID por línea con su comando completo */
+.eg-kill-list { display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow-y: auto; }
+.eg-kill-item { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 8px;
+  background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(255, 255, 255, 0.06); cursor: pointer; }
+.eg-kill-item.picked { border-color: #ef4444; }
+.eg-kill-item.locked { cursor: not-allowed; opacity: 0.65; }
+.eg-kill-item input { margin-top: 3px; accent-color: #ef4444; }
+.eg-kill-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.eg-kill-pid { font-size: 12px; font-weight: 600; color: #e0f0ff; }
+.eg-kill-cmd { font-size: 11.5px; color: #aab8c8; word-break: break-all; white-space: pre-wrap; max-height: 5.4em; overflow-y: auto; }
+.eg-kill-why { font-size: 12px; color: #f59e0b; }

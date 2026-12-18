@@ -47,6 +47,7 @@ export default function EgressPanel() {
   const [hist, setHist] = useState({});
   const [filter, setFilter] = useState('internet');
   const [confirm, setConfirm] = useState(null);
+  const [killPid, setKillPid] = useState(null);
 
   const scan = async () => {
     setLoading(true);
@@ -78,10 +79,19 @@ export default function EgressPanel() {
     scan();
   };
 
+  // Abre la confirmación: se elige UN proceso de la fila, viendo su comando completo.
+  const askKill = (p) => {
+    const closable = (p.members || []).filter((m) => m.closable);
+    setKillPid(closable.length === 1 && (p.members || []).length === 1 ? closable[0].pid : null);
+    setConfirm(p);
+  };
+
   const kill = async () => {
-    const p = confirm;
+    const pid = killPid;
     setConfirm(null);
-    const r = await window.macshield.egressKill(p.pid);
+    setKillPid(null);
+    if (!pid) return;
+    const r = await window.macshield.egressKill({ pid });
     addToast({ type: r.success ? 'success' : 'error', message: r.message });
     scan();
   };
@@ -216,7 +226,7 @@ export default function EgressPanel() {
                       : p.path && <button className="btn-scan outline" onClick={() => trust({ kind: 'process', pid: p.pid })}><ThumbsUp size={14} /> Confiar en este proceso</button>}
                     {p.path && <button className="btn-scan outline" onClick={() => window.macshield.egressReveal(p.pid)}><FolderSearch size={14} /> Mostrar en Finder</button>}
                     <button className="btn-scan outline" onClick={() => toggleHistory(p)}><History size={14} /> A dónde ha enviado (7 días)</button>
-                    <button className="btn-scan red" onClick={() => setConfirm(p)}><XCircle size={14} /> Cerrar proceso</button>
+                    <button className="btn-scan red" onClick={() => askKill(p)}><XCircle size={14} /> Cerrar proceso</button>
                   </div>
 
                   {p.verdict === 'Sospechoso' && (
@@ -266,13 +276,40 @@ export default function EgressPanel() {
 
       <ConfirmModal
         isOpen={!!confirm}
-        title="Cerrar proceso"
-        message={confirm ? `¿Cerrar ${confirm.name}${confirm.pids.length > 1 ? ` (${confirm.pids.length} procesos)` : ''}? Si tiene trabajo sin guardar, se perderá. Puede volver a abrirse solo si arranca automáticamente.` : ''}
-        items={confirm ? [confirm.path || confirm.command] : []}
+        title="Cerrar un proceso"
+        message={confirm ? (
+          (confirm.members || []).some((m) => m.closable)
+            ? `Elige cuál cerrar de ${confirm.name}. Solo se cierra ese; si tiene trabajo sin guardar, se perderá.`
+            : `Ninguno de los procesos de ${confirm.name} se puede cerrar desde aquí.`
+        ) : ''}
+        confirmDisabled={!killPid}
+        confirmText={killPid ? `Cerrar el proceso ${killPid}` : 'Elige un proceso'}
         onConfirm={kill}
-        onCancel={() => setConfirm(null)}
+        onCancel={() => { setConfirm(null); setKillPid(null); }}
         variant="danger"
-      />
+      >
+        {confirm && (
+          <div className="eg-kill-list" role="radiogroup" aria-label="Proceso que se cerrará">
+            {(confirm.members || []).map((m) => (
+              <label key={m.pid} className={`eg-kill-item${m.closable ? '' : ' locked'}${killPid === m.pid ? ' picked' : ''}`}>
+                <input
+                  type="radio"
+                  name="eg-kill"
+                  value={m.pid}
+                  disabled={!m.closable}
+                  checked={killPid === m.pid}
+                  onChange={() => setKillPid(m.pid)}
+                />
+                <span className="eg-kill-body">
+                  <span className="eg-kill-pid">PID {m.pid}</span>
+                  {!m.closable && <span className="eg-kill-why">{m.protectedReason}</span>}
+                  <code className="eg-kill-cmd">{m.args || confirm.path || confirm.command}</code>
+                </span>
+              </label>
+            ))}
+          </div>
+        )}
+      </ConfirmModal>
     </div>
   );
 }

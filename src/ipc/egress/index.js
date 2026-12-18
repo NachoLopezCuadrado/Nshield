@@ -268,6 +268,15 @@ function isTrustedDest(cfg, d) {
   return list.some((t) => t === d.ip || (host && (host === t || host.endsWith(`.${t}`))));
 }
 
+// Árbol de procesos (para saber de quién cuelga cada PID) y trabajos de launchd del usuario.
+async function processTree() {
+  const [ps, lc] = await Promise.all([
+    run('/bin/ps', ['-axww', '-o', 'pid=,ppid=,args='], 10000),
+    run('/bin/launchctl', ['list'], 10000),
+  ]);
+  return { tree: core.parsePsTree(ps.stdout), jobs: core.parseLaunchctlList(lc.stdout) };
+}
+
 async function doScan({ withRate = true } = {}) {
   const cfg = config();
   const sampleA = await nettopSample();
@@ -284,6 +293,7 @@ async function doScan({ withRate = true } = {}) {
     for (const pid of unknown) if (txt[pid]) ps[pid] = txt[pid];
   }
   const persist = await persistenceMap();
+  const { tree, jobs } = await processTree();
 
   // Destinos
   const internetIps = [...new Set(conns.filter((c) => core.ipScope(c.ip) === 'internet').map((c) => c.ip))];
@@ -311,7 +321,8 @@ async function doScan({ withRate = true } = {}) {
   for (const c of conns) {
     const exe = (ps[c.pid] && ps[c.pid].startsWith('/')) ? ps[c.pid] : null;
     if (exe && ownBundle && exe.startsWith(`${ownBundle}/`)) continue;
-    const key = exe || `cmd:${c.command}:${c.pid}`;
+    const args = (tree.get(c.pid) || {}).args || '';
+    const key = core.groupKey(exe, args, c.pid, c.command);
     if (!groups.has(key)) groups.set(key, { exe, pids: new Set(), list: [] });
     const g = groups.get(key);
     g.pids.add(c.pid);
@@ -325,11 +336,18 @@ async function doScan({ withRate = true } = {}) {
     const { sign, notarized, spctlSource } = await signatureOf(exe);
     const bundleId = (await bundleIdOf(facts.appPath)) || sign.identifier;
     const base = exe ? path.basename(exe) : list[0].command;
-    const name = facts.appName || base;
+    const firstArgs = (tree.get(pid) || {}).args || '';
+    const script = core.isInterpreter(exe) ? core.scriptLabel(firstArgs, exe) : '';
+    const name = facts.appName || (script ? `${base} · ${script}` : base);
+    // Cada PID con su comando completo y si se puede cerrar (ver core.killGuard).
+    const members = pidList.map((x) => {
+      const g = core.killGuard(x, tree, { jobs, selfPid: process.pid, selfPpid: process.ppid });
+      return { pid: x, args: (tree.get(x) || {}).args || '', closable: g.allowed, protectedReason: g.reason };
+    });
     const sum = (f) => pidList.reduce((a, x) => a + f(x), 0);
     const nt = (x) => sampleB.data[x] || sampleA.data[x] || null;
     const proc = {
-      pid, pids: pidList, name, command: list[0].command, path: exe, appPath: facts.appPath, bundleId,
+      pid, pids: pidList, members, name, command: list[0].command, path: exe, appPath: facts.appPath, bundleId,
       sign, notarized, spctlSource, facts,
       browser: core.BROWSERS.test(bundleId || ''),
       devTool: core.DEV_TOOLS.test(base) || core.DEV_TOOLS.test(bundleId || ''),
@@ -536,22 +554,27 @@ function registerEgressHandlers(ipcMain, app) {
     return publicConfig();
   });
 
-  // Cierra (SIGTERM) todos los PIDs de esa fila del último análisis. Nunca root ni N Shield.
-  ipcMain.handle('egress:kill', async (_, pid) => {
-    pid = Number(pid);
+  // Cierra (SIGTERM) UN solo PID, elegido en la confirmación. Antes de cerrarlo se
+  // comprueba otra vez que sigue siendo el mismo programa (mismo comando) y que no
+  // es de Claude, de launchd ni de N Shield. Nunca se cierra una fila en bloque.
+  ipcMain.handle('egress:kill', async (_, req) => {
+    const pid = Number(req && typeof req === 'object' ? req.pid : req);
     const p = findInLastScan(pid);
-    if (!p) return { success: false, message: 'Solo se pueden cerrar procesos del último análisis' };
-    const targets = (p.pids || [p.pid]).filter((x) => x > 1 && x !== process.pid && x !== process.ppid);
-    const denied = [];
-    for (const x of targets) {
-      try { process.kill(x, 'SIGTERM'); } catch (e) { if (e.code === 'EPERM') denied.push(x); }
+    const member = p && (p.members || []).find((m) => m.pid === pid);
+    if (!member) return { success: false, message: 'Solo se pueden cerrar procesos del último análisis' };
+    const { tree, jobs } = await processTree();
+    const now = tree.get(pid);
+    if (!now) return { success: false, message: 'Ese proceso ya se había cerrado' };
+    if (now.args !== member.args) return { success: false, message: 'Ese número de proceso ya es otro programa: vuelve a analizar' };
+    const g = core.killGuard(pid, tree, { jobs, selfPid: process.pid, selfPpid: process.ppid });
+    if (!g.allowed) return { success: false, message: `No lo cierro: ${g.reason}` };
+    try { process.kill(pid, 'SIGTERM'); } catch (e) {
+      return { success: false, message: e.code === 'EPERM' ? 'No tienes permiso para cerrar este proceso' : 'Ese proceso ya se había cerrado' };
     }
     await new Promise((r) => setTimeout(r, 1500));
-    const alive = targets.filter((x) => { try { process.kill(x, 0); return true; } catch { return false; } });
-    if (denied.length === targets.length) return { success: false, message: 'No tienes permiso para cerrar este proceso' };
-    return alive.length
-      ? { success: true, message: `Se pidió a ${p.name} que se cerrara; ${alive.length} proceso(s) siguen abiertos` }
-      : { success: true, message: `${p.name} cerrado` };
+    let alive = true;
+    try { process.kill(pid, 0); } catch { alive = false; }
+    return { success: true, message: alive ? `Se pidió al proceso ${pid} que se cerrara; sigue abierto` : `Proceso ${pid} cerrado` };
   });
 
   ipcMain.handle('egress:reveal', (_, pid) => {
