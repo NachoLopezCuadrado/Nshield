@@ -24,11 +24,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/platform-macOS%20ARM64-000?style=for-the-badge&logo=apple&logoColor=white" alt="macOS ARM64" />
+  <img src="https://img.shields.io/badge/platform-macOS%20(Apple%20Silicon%20%7C%20Intel)-000?style=for-the-badge&logo=apple&logoColor=white" alt="macOS" />
   <img src="https://img.shields.io/badge/electron-33-47848F?style=for-the-badge&logo=electron&logoColor=white" alt="Electron 33" />
   <img src="https://img.shields.io/badge/react-19-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 19" />
   <img src="https://img.shields.io/github/license/NachoLopezCuadrado/Nshield?style=for-the-badge&color=00e5ff" alt="License" />
-  <img src="https://img.shields.io/github/v/release/NachoLopezCuadrado/Nshield?style=for-the-badge&color=10b981" alt="Release" />
+  <a href="https://github.com/NachoLopezCuadrado/Nshield/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/NachoLopezCuadrado/Nshield/ci.yml?branch=main&style=for-the-badge&label=CI" alt="CI" /></a>
 </p>
 
 ---
@@ -164,12 +164,12 @@ N Shield transforms passive macOS security into **Active Tactical Intelligence**
 ## Installation
 
 ### Download
-Download the latest `.dmg` from the [Releases](https://github.com/NachoLopezCuadrado/Nshield/releases) page.
+Signed `.dmg` builds will be published on the [Releases](https://github.com/NachoLopezCuadrado/Nshield/releases) page. Until then, build it from source (takes about a minute).
 
 ### Build from source
 ```bash
 git clone https://github.com/NachoLopezCuadrado/Nshield.git
-cd nshield
+cd Nshield
 npm install
 npm run app:build
 # DMG output: dist/N Shield-1.0.0-arm64.dmg
@@ -314,7 +314,7 @@ npm run app:build
 ### Setup
 ```bash
 git clone https://github.com/NachoLopezCuadrado/Nshield.git
-cd nshield
+cd Nshield
 npm install
 ```
 
@@ -392,13 +392,7 @@ N Shield uses a custom dark design system with glassmorphism effects:
 
 ## Contributing
 
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-1. Fork the project
-2. Create your feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
 ---
 
@@ -409,5 +403,5 @@ This project is licensed under the MIT License — see the [LICENSE](LICENSE) fi
 ---
 
 <p align="center">
-  Made with 🖤 by <a href="https://github.com/KrilinZ">KrilinZ</a>
+  Made with 🖤 in Madrid by <a href="https://github.com/NachoLopezCuadrado">Nacho López Cuadrado</a>
 </p>

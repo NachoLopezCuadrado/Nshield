@@ -1,16 +1,16 @@
 {
   "name": "nshield",
   "version": "1.0.0",
-  "description": "N Shield — Seguridad, Limpieza y Optimización para macOS",
+  "description": "N Shield — security, active defense, cleanup and optimization for macOS",
   "main": "main.js",
   "scripts": {
     "dev": "concurrently \"vite\" \"wait-on http://localhost:5173 && electron .\"",
     "build": "vite build",
     "app:build": "vite build && electron-builder --mac",
     "app:dev": "NODE_ENV=development electron .",
-    "test": "node --test test/"
+    "test": "node --test test/*.test.js"
   },
-  "author": "Nacho",
+  "author": "Nacho López Cuadrado (https://github.com/NachoLopezCuadrado)",
   "license": "MIT",
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
@@ -81,6 +81,9 @@
     "url": "https://github.com/NachoLopezCuadrado/Nshield.git"
   },
   "homepage": "https://github.com/NachoLopezCuadrado/Nshield",
+  "bugs": {
+    "url": "https://github.com/NachoLopezCuadrado/Nshield/issues"
+  },
   "keywords": [
     "macos",
     "security",
@@ -88,6 +91,10 @@
     "optimization",
     "electron",
     "homebrew",
-    "system-utility"
+    "system-utility",
+    "firewall",
+    "honeypot",
+    "blue-team",
+    "react"
   ]
 }
