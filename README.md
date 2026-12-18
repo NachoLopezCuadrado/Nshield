@@ -88,6 +88,15 @@
 
 ---
 
+### 📡 Envíos de datos (data egress monitor)
+- Lists every process with an open connection leaving the Mac: destination IP, reverse DNS, organization/ASN and country (public RDAP, only the remote IP is sent, 7-day cache, can be turned off), port, bytes sent and current upload rate
+- Checks who signed each program (`codesign`, `spctl`: Apple, notarized Developer ID, Homebrew, ad-hoc, unsigned) and where it runs from
+- Verdict per connection and per process — **Legítimo / Revisar / Sospechoso** — always with the reasons in Spanish (unsigned binary, temp or hidden folder, C2/Tor ports, IP without a name, destination unrelated to the developer, tracking/telemetry, large sustained upload, unsigned launch agent…)
+- Background watch (every 45 s, can be turned off) with a system notification for new suspicious connections or anomalous uploads; trust list for processes and destinations; 7-day history of where each program sent data
+- Actions: trust, close process (with confirmation), show in Finder. It does not block traffic: macOS's application firewall only filters inbound, so for a permanent block use an outbound firewall such as LuLu or Little Snitch
+- "Dejar perfecto" reports suspicious senders (never closes them) and subtracts up to 30 points from the security score
+- Limitation: running as the user, connections of root-owned system daemons are not visible
+
 ## ✨ Dejar perfecto (one-click)
 
 One button that cleans, optimizes and hardens the Mac, shows live progress and ends with a report: space freed, security score, what was fixed and what is left for you.
@@ -307,6 +316,12 @@ npm run app:build
 git clone https://github.com/KrilinZ/nshield.git
 cd nshield
 npm install
+```
+
+### Tests
+
+```bash
+npm test
 ```
 
 ### Run in development

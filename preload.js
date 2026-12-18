@@ -64,6 +64,16 @@ contextBridge.exposeInMainWorld('macshield', {
   defenseSetLevel: (level) => ipcRenderer.invoke('defense:set-level', level),
   defenseClear: () => ipcRenderer.invoke('defense:clear'),
 
+  // Data egress monitor ("Envíos de datos")
+  egressScan: () => ipcRenderer.invoke('egress:scan'),
+  egressSettings: () => ipcRenderer.invoke('egress:settings'),
+  egressSetSettings: (patch) => ipcRenderer.invoke('egress:set-settings', patch),
+  egressTrust: (opts) => ipcRenderer.invoke('egress:trust', opts),
+  egressUntrust: (opts) => ipcRenderer.invoke('egress:untrust', opts),
+  egressKill: (pid) => ipcRenderer.invoke('egress:kill', pid),
+  egressReveal: (pid) => ipcRenderer.invoke('egress:reveal', pid),
+  egressHistory: (pid) => ipcRenderer.invoke('egress:history', pid),
+
   // Cache control
   cacheClear: () => ipcRenderer.invoke('cache:clear'),
   cacheStats: () => ipcRenderer.invoke('cache:stats'),

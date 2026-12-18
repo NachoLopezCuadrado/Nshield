@@ -18,6 +18,7 @@ const path = require('path');
 const { runCmdAsync, formatSize } = require('./helpers');
 const { runPrivileged, helperStatus } = require('./privileged');
 const { scanMalware } = require('./malware');
+const egress = require('./egress');
 const scanCache = require('../cache/ScanCache');
 
 const FW = '/usr/libexec/ApplicationFirewall/socketfilterfw';
@@ -33,6 +34,7 @@ const PLAN = [
   { id: 'malware',     group: 'security', label: 'Escaneo de malware y adware' },
   { id: 'persistence', group: 'security', label: 'Revisar lo que se arranca solo (agentes y demonios)' },
   { id: 'network',     group: 'security', label: 'Revisar secuestros de red (proxy, hosts, DNS)' },
+  { id: 'egress',      group: 'security', label: 'Revisar a dónde envían datos los programas' },
   { id: 'updates',     group: 'security', label: 'Buscar actualizaciones de macOS pendientes' },
   { id: 'audit',       group: 'check',    label: 'Comprobación final y puntuación' },
 ];
@@ -303,6 +305,27 @@ async function runPerfect(send) {
     emit('network', 'done', 'Sin proxy, hosts limpio, sin perfiles');
   }
 
+  // 10b. Data egress (report only: nothing is closed or blocked here)
+  emit('egress', 'running', 'Mirando conexiones salientes…');
+  let egressBad = 0;
+  try {
+    const eg = await egress.quickCheck();
+    egressBad = eg.suspicious.length;
+    if (egressBad) {
+      emit('egress', 'warning', `${egressBad} proceso(s) con envíos sospechosos de ${eg.total} con conexión`);
+      summary.warnings.push({
+        title: `${egressBad} programa(s) envían datos de forma sospechosa`,
+        detail: eg.suspicious.slice(0, 3).map((p) => `${p.name} → ${p.to.join(', ')}: ${p.reasons.join(', ')}`).join(' · ') +
+          '. No se ha cerrado nada: revísalo en «Envíos de datos».',
+        panel: 'egress',
+      });
+    } else {
+      emit('egress', 'done', `${eg.total} proceso(s) con conexión, ninguno sospechoso` + (eg.review.length ? ` · ${eg.review.length} para revisar` : ''));
+    }
+  } catch (e) {
+    emit('egress', 'skipped', `No se pudo revisar: ${e.message}`);
+  }
+
   // 11. Pending macOS updates
   emit('updates', 'running', 'Consultando a Apple…');
   const su = await runCmdAsync('softwareupdate -l 2>&1', 120000);
@@ -334,7 +357,9 @@ async function runPerfect(send) {
   }
   const passed = checks.filter((c) => c[1]).length;
   const penalties = Math.min(30, summary.warnings.filter((w) => !checks.some((c) => w.title.startsWith(c[0]))).length * 5);
-  summary.score = Math.max(0, Math.round((passed / checks.length) * 100) - penalties);
+  // Suspicious data egress costs extra: 10 points per process, up to 30.
+  const egressPenalty = Math.min(30, egressBad * 10);
+  summary.score = Math.max(0, Math.round((passed / checks.length) * 100) - penalties - egressPenalty);
   emit('audit', 'done', `Puntuación: ${summary.score}/100`);
 
   scanCache.invalidateAll();
