@@ -27,8 +27,8 @@
   <img src="https://img.shields.io/badge/platform-macOS%20ARM64-000?style=for-the-badge&logo=apple&logoColor=white" alt="macOS ARM64" />
   <img src="https://img.shields.io/badge/electron-33-47848F?style=for-the-badge&logo=electron&logoColor=white" alt="Electron 33" />
   <img src="https://img.shields.io/badge/react-19-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 19" />
-  <img src="https://img.shields.io/github/license/KrilinZ/nshield?style=for-the-badge&color=00e5ff" alt="License" />
-  <img src="https://img.shields.io/github/v/release/KrilinZ/nshield?style=for-the-badge&color=10b981" alt="Release" />
+  <img src="https://img.shields.io/github/license/NachoLopezCuadrado/Nshield?style=for-the-badge&color=00e5ff" alt="License" />
+  <img src="https://img.shields.io/github/v/release/NachoLopezCuadrado/Nshield?style=for-the-badge&color=10b981" alt="Release" />
 </p>
 
 ---
@@ -164,11 +164,11 @@ N Shield transforms passive macOS security into **Active Tactical Intelligence**
 ## Installation
 
 ### Download
-Download the latest `.dmg` from the [Releases](https://github.com/KrilinZ/nshield/releases) page.
+Download the latest `.dmg` from the [Releases](https://github.com/NachoLopezCuadrado/Nshield/releases) page.
 
 ### Build from source
 ```bash
-git clone https://github.com/KrilinZ/nshield.git
+git clone https://github.com/NachoLopezCuadrado/Nshield.git
 cd nshield
 npm install
 npm run app:build
@@ -313,7 +313,7 @@ npm run app:build
 
 ### Setup
 ```bash
-git clone https://github.com/KrilinZ/nshield.git
+git clone https://github.com/NachoLopezCuadrado/Nshield.git
 cd nshield
 npm install
 ```
