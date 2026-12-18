@@ -164,7 +164,12 @@ N Shield transforms passive macOS security into **Active Tactical Intelligence**
 ## Installation
 
 ### Download
-Signed `.dmg` builds will be published on the [Releases](https://github.com/NachoLopezCuadrado/Nshield/releases) page. Until then, build it from source (takes about a minute).
+Grab the latest `.dmg` from [Releases](https://github.com/NachoLopezCuadrado/Nshield/releases/latest):
+
+- `N Shield-<version>-arm64.dmg` for Apple Silicon (M1/M2/M3/M4)
+- `N Shield-<version>.dmg` for Intel Macs
+
+Verify it with `shasum -a 256` against `SHA256SUMS.txt` from the same release.
 
 ### Build from source
 ```bash
@@ -172,10 +177,10 @@ git clone https://github.com/NachoLopezCuadrado/Nshield.git
 cd Nshield
 npm install
 npm run app:build
-# DMG output: dist/N Shield-1.0.0-arm64.dmg
+# DMG output: dist/N Shield-<version>-arm64.dmg
 ```
 
-> **Note:** The app is currently signed ad-hoc. On first launch, right-click → Open to bypass Gatekeeper.
+> **First launch:** N Shield is not notarized by Apple yet, so macOS will block it the first time. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. If macOS says the app "is damaged", run `xattr -dr com.apple.quarantine "/Applications/N Shield.app"` once.
 
 ---
 
