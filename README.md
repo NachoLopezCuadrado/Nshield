@@ -70,6 +70,8 @@
 
 ### 🧹 Disk Cleanup
 - **8 cleanup categories**: System Cache, Logs, Xcode DerivedData, Homebrew cache, npm cache, Docker, Trash, Downloads
+- **Caches and logs: only old files** (caches older than 3 days, logs older than 7), so apps that are running keep the files they are writing; system caches that hold iCloud or account state are skipped. Same rules as «Dejar perfecto»
+- **Trash is never ticked by default**: emptying it can't be undone
 - **Docker deep clean** — 5-level prune (containers, images, volumes, builder cache, system)
 - **Real space recovered** — uses `docker system df` for accurate reclaimable space, not disk image size
 - Select categories individually or clean everything in one click

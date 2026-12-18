@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { runCmd } = require('./helpers');
+const { oldCachesCmd, oldLogsCmd, oldCachesBytesCmd, oldLogsBytesCmd, CACHES_DAYS, LOGS_DAYS } = require('./clean-old');
 const scanCache = require('../cache/ScanCache');
 const TTL = require('../cache/cache-config');
 
@@ -31,12 +32,15 @@ function registerCleanupHandlers(ipcMain, app) {
         return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
       };
 
-      // 1. User Caches
+      // Bytes de los archivos antiguos que se borrarían (no el tamaño de toda la carpeta).
+      const oldBytes = (cmd) => parseInt(runCmd(cmd, 30000), 10) || 0;
+
+      // 1. User Caches: solo archivos de más de CACHES_DAYS días (ver clean-old.js)
       const cacheDir = path.join(home, 'Library', 'Caches');
-      const cacheSize = getSize(cacheDir);
+      const cacheSize = oldBytes(oldCachesBytesCmd(cacheDir));
       categories.push({
         id: 'caches',
-        name: 'Cachés de Usuario',
+        name: `Cachés de usuario de más de ${CACHES_DAYS} días`,
         icon: 'archive',
         path: cacheDir,
         size: cacheSize,
@@ -44,12 +48,12 @@ function registerCleanupHandlers(ipcMain, app) {
         selected: true,
       });
 
-      // 2. System Logs
+      // 2. Logs: solo archivos de más de LOGS_DAYS días, nunca los que escriben las apps abiertas
       const logsDir = path.join(home, 'Library', 'Logs');
-      const logsSize = getSize(logsDir);
+      const logsSize = oldBytes(oldLogsBytesCmd(logsDir));
       categories.push({
         id: 'logs',
-        name: 'Logs del Sistema',
+        name: `Logs de más de ${LOGS_DAYS} días`,
         icon: 'file-text',
         path: logsDir,
         size: logsSize,
@@ -143,7 +147,8 @@ function registerCleanupHandlers(ipcMain, app) {
         path: trashDir,
         size: trashSize,
         sizeFormatted: formatSize(trashSize),
-        selected: true,
+        // Vaciar la Papelera no se puede deshacer: solo si la marcas tú.
+        selected: false,
       });
 
       // 8. Downloads .dmg/.pkg/.zip
@@ -204,11 +209,13 @@ function registerCleanupHandlers(ipcMain, app) {
         try {
           switch (id) {
             case 'caches':
-              runCmd(`find "${home}/Library/Caches" -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null`, 30000);
+              // Antes: rm -rf de todo ~/Library/Caches, también lo de las apps abiertas.
+              runCmd(oldCachesCmd(path.join(home, 'Library', 'Caches')), 60000);
               results.push({ id, success: true });
               break;
             case 'logs':
-              runCmd(`find "${home}/Library/Logs" -mindepth 1 -exec rm -rf {} + 2>/dev/null`, 15000);
+              // Antes: rm -rf de todo ~/Library/Logs (18-dic vació los registros de Claude abierta).
+              runCmd(oldLogsCmd(path.join(home, 'Library', 'Logs')), 30000);
               results.push({ id, success: true });
               break;
             case 'brew':
