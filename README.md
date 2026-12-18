@@ -27,8 +27,8 @@
   <img src="https://img.shields.io/badge/platform-macOS%20ARM64-000?style=for-the-badge&logo=apple&logoColor=white" alt="macOS ARM64" />
   <img src="https://img.shields.io/badge/electron-33-47848F?style=for-the-badge&logo=electron&logoColor=white" alt="Electron 33" />
   <img src="https://img.shields.io/badge/react-19-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 19" />
-  <img src="https://img.shields.io/github/license/KrilinZ/nshield?style=for-the-badge&color=00e5ff" alt="License" />
-  <img src="https://img.shields.io/github/v/release/KrilinZ/nshield?style=for-the-badge&color=10b981" alt="Release" />
+  <img src="https://img.shields.io/github/license/NachoLopezCuadrado/Nshield?style=for-the-badge&color=00e5ff" alt="License" />
+  <img src="https://img.shields.io/github/v/release/NachoLopezCuadrado/Nshield?style=for-the-badge&color=10b981" alt="Release" />
 </p>
 
 ---
@@ -87,6 +87,15 @@
 - **7 optimization actions**: Flush DNS, Free RAM, Rebuild Spotlight, Rebuild Launch Services, Speed up Dock, Speed up Animations, Disable Dashboard
 
 ---
+
+### 📡 Envíos de datos (data egress monitor)
+- Lists every process with an open connection leaving the Mac: destination IP, reverse DNS, organization/ASN and country (public RDAP, only the remote IP is sent, 7-day cache, can be turned off), port, bytes sent and current upload rate
+- Checks who signed each program (`codesign`, `spctl`: Apple, notarized Developer ID, Homebrew, ad-hoc, unsigned) and where it runs from
+- Verdict per connection and per process — **Legítimo / Revisar / Sospechoso** — always with the reasons in Spanish (unsigned binary, temp or hidden folder, C2/Tor ports, IP without a name, destination unrelated to the developer, tracking/telemetry, large sustained upload, unsigned launch agent…)
+- Background watch (every 45 s, can be turned off) with a system notification for new suspicious connections or anomalous uploads; trust list for processes and destinations; 7-day history of where each program sent data
+- Actions: trust, close process (with confirmation), show in Finder. It does not block traffic: macOS's application firewall only filters inbound, so for a permanent block use an outbound firewall such as LuLu or Little Snitch
+- "Dejar perfecto" reports suspicious senders (never closes them) and subtracts up to 30 points from the security score
+- Limitation: running as the user, connections of root-owned system daemons are not visible
 
 ## ✨ Dejar perfecto (one-click)
 
@@ -155,11 +164,11 @@ N Shield transforms passive macOS security into **Active Tactical Intelligence**
 ## Installation
 
 ### Download
-Download the latest `.dmg` from the [Releases](https://github.com/KrilinZ/nshield/releases) page.
+Download the latest `.dmg` from the [Releases](https://github.com/NachoLopezCuadrado/Nshield/releases) page.
 
 ### Build from source
 ```bash
-git clone https://github.com/KrilinZ/nshield.git
+git clone https://github.com/NachoLopezCuadrado/Nshield.git
 cd nshield
 npm install
 npm run app:build
@@ -304,9 +313,15 @@ npm run app:build
 
 ### Setup
 ```bash
-git clone https://github.com/KrilinZ/nshield.git
+git clone https://github.com/NachoLopezCuadrado/Nshield.git
 cd nshield
 npm install
+```
+
+### Tests
+
+```bash
+npm test
 ```
 
 ### Run in development

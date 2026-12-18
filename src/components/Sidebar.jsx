@@ -1,5 +1,5 @@
 import React from 'react';
-import { Shield, Trash2, Rocket, Cpu, Package, Flame, WandSparkles } from 'lucide-react';
+import { Shield, Trash2, Rocket, Cpu, Package, Flame, WandSparkles, Radar } from 'lucide-react';
 
 const navItems = [
   { id: 'perfect', label: 'Dejar perfecto', icon: WandSparkles },
@@ -7,6 +7,7 @@ const navItems = [
   { id: 'cleanup', label: 'Limpieza', icon: Trash2 },
   { id: 'apps', label: 'Aplicaciones', icon: Package },
   { id: 'firewall', label: 'Firewall', icon: Flame },
+  { id: 'egress', label: 'Envíos de datos', icon: Radar },
   { id: 'optimizer', label: 'Optimización', icon: Rocket },
 ];
 

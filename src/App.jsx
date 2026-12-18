@@ -7,6 +7,7 @@ import OptimizerPanel from './components/OptimizerPanel';
 import AppsPanel from './components/AppsPanel';
 import FirewallPanel from './components/FirewallPanel';
 import PerfectPanel from './components/PerfectPanel';
+import EgressPanel from './components/EgressPanel';
 
 function AppContent() {
   const [activePanel, setActivePanel] = useState('perfect');
@@ -21,6 +22,7 @@ function AppContent() {
         {activePanel === 'cleanup' && <CleanupPanel />}
         {activePanel === 'apps' && <AppsPanel />}
         {activePanel === 'firewall' && <FirewallPanel />}
+        {activePanel === 'egress' && <EgressPanel />}
         {activePanel === 'optimizer' && <OptimizerPanel />}
       </main>
     </div>
