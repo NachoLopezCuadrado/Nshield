@@ -18,7 +18,8 @@ function activeSignatures(signatures) {
 const SHELL = String.raw`(?:\S*/)?(?:ba|z|da|k)?sh\b(?!\s+-c)(?![.\w])`;
 const INTERPRETER = String.raw`(?:\S*/)?(?:python[\d.]*|perl|ruby|node|osascript)(?:\s+-)?\s*(?=$|[\n;&)"'\x60])`;
 const RUNNER = String.raw`(?:sudo\s+(?:-\S+\s+)*)?(?:env\s+)?(?:${SHELL}|${INTERPRETER})`;
-const SAME_CMD = String.raw`(?:(?!;|&&|\|\|)[^\n])*?`;
+// Acotado: sin límite, una línea enorme con muchos `curl` bloquearía la app.
+const SAME_CMD = String.raw`(?:(?!;|&&|\|\|)[^\n]){0,2000}?`;
 const PIPE = String.raw`(?<!\|)\|(?!\|)\s*`;
 
 const PIPED_DOWNLOAD = new RegExp(String.raw`\b(?:curl|wget)\s${SAME_CMD}${PIPE}${RUNNER}`, 'g');
@@ -30,7 +31,7 @@ const ENCODED = [
   /\b(?:exec|eval)\s*\(\s*(?:compile\s*\(\s*)?(?:__import__\(\s*['"](?:base64|zlib|marshal|codecs|urllib)|base64\.|base64_decode|zlib\.|marshal\.|codecs\.decode|bytes\.fromhex|atob\s*\()/,
 ];
 const REMOTE_EXEC = /\b(?:exec|eval)\s*\(\s*(?:compile\s*\(\s*)?(?:urllib|urlopen|requests\.get)/;
-const REVERSE_SHELL = /\bsh\s+-i\b[^\n]*\/dev\/(?:tcp|udp)\/|\/dev\/(?:tcp|udp)\/[^\n]*0>&1|\b(?:nc|ncat|netcat)\s[^\n]*-\w*e\s+\S*sh\b/;
+const REVERSE_SHELL = /\bsh\s+-i\b[^\n]{0,300}\/dev\/(?:tcp|udp)\/|\/dev\/(?:tcp|udp)\/[^\n]{0,300}0>&1|\b(?:nc|ncat|netcat)\s[^\n]{0,300}-\w{0,10}e\s+\S{0,100}sh\b/;
 
 // Instaladores oficiales que se usan justo así (`curl … | sh`).
 const OFFICIAL_INSTALLER = /^https:\/\/(?:bun\.sh|sh\.rustup\.rs|get\.docker\.com|astral\.sh|deno\.land|get\.pnpm\.io|deb\.nodesource\.com|raw\.githubusercontent\.com\/(?:Homebrew\/install|nvm-sh\/nvm))(?:\/|$)/;
@@ -55,8 +56,12 @@ function commandText(content) {
   return t.replace(/^[ \t]*#.*$/gm, '').replace(/\\\r?\n/g, ' ');
 }
 
-// Archivo donde curl/wget guarda lo que baja (null si no guarda nada).
-function downloadTarget(line) {
+// Archivo donde una orden guarda lo que baja o descodifica (null si no guarda nada).
+function savedFile(line) {
+  if (/\b(?:curl|wget)\s|\bbase64\s+(?:-d|-D|--decode)\b/.test(line)) {
+    const redirect = line.match(/(?:^|[^\d&>])>>?\s*([^\s;&|)<>]+)/);
+    if (redirect && !redirect[1].startsWith('/dev/')) return redirect[1];
+  }
   const m = line.match(/\b(curl|wget)\s(.*)$/);
   if (!m) return null;
   const [, tool, args] = m;
@@ -69,11 +74,22 @@ function downloadTarget(line) {
   return url ? url[0].split('/').pop() || null : null;
 }
 
+const unquoted = (text) => text.replace(/["']/g, '').replace(/\$\{(\w+)\}/g, '$$$1');
+
+// X=$(curl …) y después eval "$X", sh -c "$X" o echo "$X" | sh
+function runsDownloadedVariable(text) {
+  const t = unquoted(text);
+  const names = new Set([...t.matchAll(/(?:^|[\s;&|(])(\w+)=(?:\$\(|`)\s*(?:curl|wget)\s/g)].map((m) => m[1]).slice(0, 100));
+  return [...names].some((n) => new RegExp(
+    `(?:\\beval|(?:^|[\\s;&|(/])(?:ba|z|da|k)?sh(?:[ \\t]+-\\w+)*[ \\t]+-\\w*c)[ \\t]+\\$${n}\\b|\\b(?:echo|printf)\\s[^\\n;|]{0,200}\\$${n}\\b[^\\n;|]{0,200}${PIPE}${RUNNER}`, 'm').test(t));
+}
+
 function runsDownloadedFile(text) {
-  const t = text.replace(/["']/g, '').replace(/\$\{(\w+)\}/g, '$$$1');
+  const t = unquoted(text);
   const targets = new Set();
-  for (const line of t.split('\n')) {
-    const target = downloadTarget(line);
+  for (const line of t.split(/\n|;|&&|\|\|/)) {
+    if (targets.size >= 100) break;
+    const target = savedFile(line);
     if (target) targets.add(target.replace(/^\.\//, ''));
   }
   for (const target of targets) {
@@ -92,10 +108,10 @@ function runsDownloadedFile(text) {
 function dangerousCommand(content) {
   const text = commandText(content);
   const downloads = [...(text.match(PIPED_DOWNLOAD) || []), ...(text.match(SUBST_DOWNLOAD) || [])];
-  if (downloads.some((c) => !isOfficialInstaller(c)) || REMOTE_EXEC.test(text)) return 'descarga código de internet y lo ejecuta al momento';
+  if (downloads.some((c) => !isOfficialInstaller(c)) || REMOTE_EXEC.test(text) || runsDownloadedVariable(text)) return 'descarga código de internet y lo ejecuta al momento';
   if (ENCODED.some((re) => re.test(text))) return 'ejecuta código oculto (cifrado en base64 o similar)';
   if (REVERSE_SHELL.test(text)) return 'abre una consola remota hacia otro equipo';
-  if (runsDownloadedFile(text)) return 'descarga un archivo y lo ejecuta';
+  if (runsDownloadedFile(text)) return 'descarga o descodifica un archivo y lo ejecuta';
   return null;
 }
 
