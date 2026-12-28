@@ -3,6 +3,7 @@ const path = require('path');
 const os = require('os');
 const { runCmd, runSudo } = require('./helpers');
 const { runPrivileged } = require('./privileged');
+const { installedProfiles } = require('./detect');
 const scanCache = require('../cache/ScanCache');
 const TTL = require('../cache/cache-config');
 
@@ -216,8 +217,8 @@ function registerSecurityHandlers(ipcMain, app) {
       });
 
       // 18. Configuration profiles (adware abuses them to lock browser settings)
-      const profiles = runCmd('profiles list 2>/dev/null');
-      const profileCount = (profiles.match(/profileIdentifier/g) || []).length;
+      const profiles = runCmd('profiles list -verbose 2>/dev/null');
+      const profileCount = installedProfiles(profiles).length;
       checks.push({
         id: 'profiles',
         name: 'Perfiles de configuración',
