@@ -289,7 +289,7 @@ async function checkPersistence() {
     ...f,
     fixes: [{
       label: 'Desactivar',
-      confirm: 'Dejará de arrancarse solo. No se borra nada: puedes volver a activarlo en Aplicaciones › Arranque.',
+      confirm: 'Dejará de arrancarse solo. No se borra nada: puedes volver a activarlo en Aplicaciones › Inicio.',
       items: [f.plist, `Programa: ${f.program}`],
       done: `${path.basename(f.plist)} ya no se arranca solo`,
       run: () => disableStartupItem(f.plist),

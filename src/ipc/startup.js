@@ -5,7 +5,7 @@ const { runCmd, runSudo, runCmdAsync, shq } = require('./helpers');
 const { runAsAdmin } = require('./privileged');
 
 // Stops a startup item and renames it to `.plist.disabled`, so it can be turned
-// back on from Apps › Arranque. Nothing is deleted.
+// back on from Aplicaciones › Inicio. Nothing is deleted.
 async function disableStartupItem(plist) {
   const target = `${plist}.disabled`;
   if (!fs.existsSync(plist)) return { success: false, message: 'Ese elemento ya no existe' };
@@ -14,10 +14,11 @@ async function disableStartupItem(plist) {
     await runCmdAsync(`launchctl unload ${shq(plist)} 2>/dev/null; true`);
     try { fs.renameSync(plist, target); } catch (e) { return { success: false, message: e.message }; }
   } else {
-    await runCmdAsync(`launchctl unload ${shq(plist)} 2>/dev/null; true`);
     const r = await runAsAdmin(`launchctl unload ${shq(plist)} 2>/dev/null; mv -n ${shq(plist)} ${shq(target)}`,
       'N Shield quiere desactivar un programa que se arranca solo.');
     if (r.cancelled) return { success: false, cancelled: true, message: 'Cancelado' };
+    // Agents run in the user's session, which root's launchctl doesn't reach.
+    if (!fs.existsSync(plist)) await runCmdAsync(`launchctl remove ${shq(path.basename(plist, '.plist'))} 2>/dev/null; true`);
   }
   return fs.existsSync(plist)
     ? { success: false, message: 'No se pudo desactivar' }
