@@ -19,6 +19,7 @@ const { runCmdAsync, formatSize } = require('./helpers');
 const { oldCachesCmd, oldLogsCmd } = require('./clean-old');
 const { runPrivileged, helperStatus } = require('./privileged');
 const { scanMalware } = require('./malware');
+const { installedProfiles, scriptProblems } = require('./detect');
 const egress = require('./egress');
 const scanCache = require('../cache/ScanCache');
 
@@ -85,6 +86,17 @@ async function readSecurityState() {
   };
 }
 
+// A `#!` script with its owner and permissions, or null for anything else.
+function readScript(file) {
+  try {
+    const st = fs.statSync(file);
+    if (!st.isFile() || st.size > 1024 * 1024) return null;
+    const content = fs.readFileSync(file, 'utf-8');
+    if (!content.startsWith('#!')) return null;
+    return { content, uid: st.uid, mode: st.mode, myUid: process.getuid() };
+  } catch { return null; }
+}
+
 // ─── Persistence audit (what starts by itself) ───
 async function auditPersistence() {
   const dirs = [
@@ -107,6 +119,9 @@ async function auditPersistence() {
       try { mtime = fs.statSync(plist).mtimeMs; } catch {}
       const recent = Date.now() - mtime < 7 * 24 * 3600 * 1000;
       if (!prog) {
+        // An empty plist ({}) starts nothing: updaters such as Google's leave them behind.
+        const json = (await runCmdAsync(`plutil -convert json -o - ${q(plist)} 2>/dev/null`)).stdout;
+        if (json.replace(/\s/g, '') === '{}') continue;
         reasons.push('no indica qué programa ejecuta');
       } else if (!fs.existsSync(prog)) {
         reasons.push('apunta a un programa que ya no existe (resto de una app borrada)');
@@ -114,8 +129,9 @@ async function auditPersistence() {
         const sig = await runCmdAsync(`codesign --verify --strict ${q(prog)} 2>&1`, 30000);
         if (!sig.ok) {
           const txt = sig.stdout + sig.stderr;
-          // Scripts (bash/python) are never signed; still worth a look if they live in odd places.
-          if (/not signed/i.test(txt)) reasons.push('programa sin firmar');
+          const script = readScript(prog);
+          if (script) reasons.push(...scriptProblems(script));
+          else if (/not signed/i.test(txt)) reasons.push('programa sin firmar');
           else reasons.push('firma no válida');
         }
         if (/^\/(tmp|private\/tmp|Users\/Shared)\//.test(prog) || /\/\.[^/]+\//.test(prog)) {
@@ -261,7 +277,9 @@ async function runPerfect(send) {
   } else if (mw.summary.total === 0) {
     emit('malware', 'done', `Limpio (${mw.stats.filesScanned} archivos revisados)`);
   } else {
-    emit('malware', 'warning', `${mw.summary.total} amenaza(s) encontradas`);
+    emit('malware', 'warning', `${mw.summary.total} amenaza(s) encontradas`, {
+      findings: mw.threats.map((t) => ({ plist: t.path, reasons: [t.name, t.detail] })),
+    });
     summary.warnings.push({ title: `${mw.summary.total} posible(s) amenaza(s)`, detail: 'Revísalas y ponlas en cuarentena desde el panel Seguridad (no se ha borrado nada).', panel: 'security' });
   }
 
@@ -290,8 +308,8 @@ async function runPerfect(send) {
       .filter((l) => !/^(127\.0\.0\.1|::1|255\.255\.255\.255|fe80::1%lo0)\s+(localhost|broadcasthost)\b/.test(l));
     if (extra.length) net.push(`/etc/hosts tiene ${extra.length} redirección(es)`);
   } catch {}
-  const profiles = (await runCmdAsync('profiles list 2>/dev/null')).stdout;
-  const nProfiles = (profiles.match(/profileIdentifier/g) || []).length;
+  const profiles = (await runCmdAsync('profiles list -verbose 2>/dev/null')).stdout;
+  const nProfiles = installedProfiles(profiles).length;
   if (nProfiles) net.push(`${nProfiles} perfil(es) de configuración instalados`);
   if (net.length) {
     emit('network', 'warning', net.join(' · '));
@@ -382,4 +400,4 @@ function registerPerfectHandlers(ipcMain) {
   });
 }
 
-module.exports = { registerPerfectHandlers, runPerfect, PLAN };
+module.exports = { registerPerfectHandlers, runPerfect, auditPersistence, PLAN };

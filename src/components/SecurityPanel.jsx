@@ -125,9 +125,6 @@ export default function SecurityPanel() {
       setScanProgress({ step: 'Escaneo completado ✓', percent: 100 });
 
       setMalwareResults(results);
-      if (results.threats && results.threats.length > 0) {
-        setSelectedMalware(new Set(results.threats.map((_, i) => i)));
-      }
 
       const dbInfo = results.database
         ? ` (BD v${results.database.version}, ${results.database.signaturesCount} firmas)`
