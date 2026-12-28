@@ -2023,6 +2023,31 @@ body {
   padding: 0;
   font-size: 12px;
 }
+/* Botones de cada aviso */
+.perfect-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.perfect-actions .perfect-link { align-self: center; font-family: var(--font); }
+.perfect-actions:empty { display: none; }
+.perfect-box .perfect-actions, .perfect-findings .perfect-actions { margin-top: 6px; }
+.perfect-step-actions { align-self: center; justify-content: flex-end; max-width: 55%; }
+.perfect-fix {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--accent-orange);
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--text-primary);
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.perfect-fix:hover:not(:disabled) { background: rgba(245, 158, 11, 0.24); }
+.perfect-fix:focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 2px; }
+.perfect-fix:disabled { opacity: 0.45; cursor: progress; }
+.perfect-fix.ghost { border-color: var(--border-active); background: transparent; color: var(--text-secondary); font-weight: 500; }
+.perfect-fix.ghost:hover { color: var(--accent-cyan); border-color: var(--border-glow); }
 .perfect-steps { margin-top: 20px; display: flex; flex-direction: column; gap: 16px; }
 .perfect-group { display: flex; flex-direction: column; gap: 6px; }
 .perfect-step {

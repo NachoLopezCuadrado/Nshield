@@ -139,6 +139,35 @@ function installedProfiles(out) {
   ));
 }
 
+// ─── /etc/hosts ──────────────────────────────────────────────────────────────
+
+const STANDARD_HOST = /^(127\.0\.0\.1|::1|255\.255\.255\.255|fe80::1%lo0)\s+(localhost|broadcasthost)\b/;
+const isRedirect = (line) => {
+  const l = line.trim();
+  return !!l && !l.startsWith('#') && !STANDARD_HOST.test(l);
+};
+
+// Líneas que no vienen de fábrica.
+const hostRedirects = (content) => String(content || '').split('\n').filter(isRedirect).map((l) => l.trim());
+
+// El mismo archivo con esas líneas comentadas (no se borra ninguna).
+const withoutRedirects = (content) => String(content || '').split('\n')
+  .map((l) => (isRedirect(l) ? `# N Shield: ${l}` : l)).join('\n');
+
+// ─── Actualizaciones ─────────────────────────────────────────────────────────
+
+// Salida de `softwareupdate -l` → [{ label, restart }]. Las que reinician son
+// las de macOS: en Apple Silicon solo se instalan con la clave del dueño del Mac.
+function pendingUpdates(out) {
+  const list = [];
+  for (const line of String(out || '').split('\n')) {
+    const m = line.match(/^\s*\* Label: (.+?)\s*$/);
+    if (m) list.push({ label: m[1], restart: /^macOS\b/i.test(m[1]) });
+    else if (list.length && /Action:\s*restart/i.test(line)) list[list.length - 1].restart = true;
+  }
+  return list;
+}
+
 // ─── Arranque automático ─────────────────────────────────────────────────────
 
 // Los scripts nunca van firmados, así que «sin firmar» no dice nada de ellos.
@@ -152,4 +181,7 @@ function scriptProblems({ content, uid, mode, myUid }) {
   return reasons;
 }
 
-module.exports = { activeSignatures, dangerousCommand, installedProfiles, scriptProblems };
+module.exports = {
+  activeSignatures, dangerousCommand, installedProfiles, scriptProblems,
+  hostRedirects, withoutRedirects, pendingUpdates,
+};

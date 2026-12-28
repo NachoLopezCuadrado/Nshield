@@ -26,7 +26,11 @@ const fs = require('fs');
 const HELPER_PATH = '/Library/PrivilegedHelperTools/com.nshield.helper';
 // sudo ignores files in sudoers.d whose name contains a dot, so no ".plist"-style name.
 const SUDOERS_PATH = '/etc/sudoers.d/nshield';
-const HELPER_VERSION = 2;
+const HELPER_VERSION = 3;
+// An installed helper older than this is not used at all.
+const HELPER_MIN_VERSION = 2;
+// Actions added after HELPER_MIN_VERSION: an older helper keeps doing everything else.
+const ACTION_SINCE = { 'install-updates': 3 };
 
 const ACTIONS = {
   'flush-dns':          'Vaciar caché DNS',
@@ -38,6 +42,7 @@ const ACTIONS = {
   'guest-off':          'Desactivar cuenta de invitado',
   'autologin-off':      'Desactivar inicio de sesión automático',
   'clean-system-logs':  'Borrar logs del sistema de más de 7 días',
+  'install-updates':    'Instalar las actualizaciones de Apple que no reinician el Mac',
 };
 
 const HELPER_SCRIPT = `#!/bin/bash
@@ -52,6 +57,21 @@ SU=/Library/Preferences/com.apple.SoftwareUpdate
 LW=/Library/Preferences/com.apple.loginwindow
 
 if [ "$(id -u)" -ne 0 ]; then echo "nshield-helper: must run as root" >&2; exit 1; fi
+
+# Installs what Apple's own softwareupdate lists, except anything that restarts
+# the Mac (macOS itself). Takes no arguments: the caller can't choose a package.
+install_updates() {
+  local labels label rc=0
+  labels="$(softwareupdate -l 2>&1 | awk '
+    /^[[:space:]]*[*] Label: / { if (l != "") print l; sub(/^[[:space:]]*[*] Label: /, ""); l = $0; if (l ~ /^macOS/) l = ""; next }
+    /Action:[[:space:]]*restart/ { l = "" }
+    END { if (l != "") print l }')"
+  [ -z "$labels" ] && return 0
+  while IFS= read -r label; do
+    softwareupdate -i "$label" </dev/null || rc=1
+  done <<< "$labels"
+  return $rc
+}
 
 run_action() {
   case "$1" in
@@ -69,6 +89,7 @@ run_action() {
     clean-system-logs) find /Library/Logs/DiagnosticReports -type f -mtime +7 -delete 2>/dev/null
                        find /private/var/log -type f \\( -name '*.gz' -o -name '*.bz2' \\) -mtime +7 -delete 2>/dev/null
                        true ;;
+    install-updates)   install_updates ;;
     *)                 echo "nshield-helper: unknown action '$1'" >&2; return 2 ;;
   esac
 }
@@ -94,11 +115,11 @@ function execFileP(file, args, timeout = 120000) {
 const asString = (s) => '"' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
 
 // One macOS admin prompt for a whole shell script.
-async function runAsAdmin(shellScript, prompt) {
+async function runAsAdmin(shellScript, prompt, timeout = 180000) {
   let as = `do shell script ${asString(shellScript)}`;
   if (prompt) as += ` with prompt ${asString(prompt)}`;
   as += ' with administrator privileges without altering line endings';
-  const r = await execFileP('osascript', ['-e', as], 180000);
+  const r = await execFileP('osascript', ['-e', as], timeout);
   const cancelled = /-128|User cancel|cancelad/i.test(r.stderr);
   return { ...r, cancelled };
 }
@@ -130,7 +151,8 @@ async function helperStatus() {
     installed: !!m,
     supported: true,
     version,
-    outdated: !!m && version < HELPER_VERSION,
+    outdated: !!m && version < HELPER_MIN_VERSION,
+    updatable: !!m && version < HELPER_VERSION,
     brokenInstall: !m, // file exists but sudo rule missing or broken
   };
 }
@@ -180,21 +202,21 @@ async function uninstallHelper() {
 }
 
 // ─── Run whitelisted actions as root: no prompt with helper, ONE prompt without ───
-async function runPrivileged(actions, { prompt } = {}) {
+async function runPrivileged(actions, { prompt, timeout = 180000 } = {}) {
   const list = [...new Set(actions)].filter((a) => ACTIONS[a]);
   const rejected = actions.filter((a) => !ACTIONS[a]);
   if (list.length === 0) return { success: rejected.length === 0, results: {}, rejected, usedHelper: false };
 
   const st = await helperStatus();
-  if (st.installed && !st.outdated) {
-    const r = await execFileP('sudo', ['-n', HELPER_PATH, ...list], 180000);
+  if (st.installed && !st.outdated && list.every((a) => (ACTION_SINCE[a] || 0) <= st.version)) {
+    const r = await execFileP('sudo', ['-n', HELPER_PATH, ...list], timeout);
     const results = parseResults(list, r.stdout);
     return { success: Object.values(results).every((x) => x.ok), results, rejected, usedHelper: true };
   }
 
   // Same script, piped from base64 → no quoting issues, no temp file to tamper with.
   const shell = `echo ${b64(HELPER_SCRIPT)} | base64 -D | /bin/bash -s -- ${list.join(' ')}`;
-  const r = await runAsAdmin(shell, prompt || 'N Shield necesita permisos de administrador una sola vez para aplicar todos los ajustes.');
+  const r = await runAsAdmin(shell, prompt || 'N Shield necesita permisos de administrador una sola vez para aplicar todos los ajustes.', timeout);
   if (r.cancelled) return { success: false, cancelled: true, results: {}, rejected, usedHelper: false };
   const results = parseResults(list, r.stdout);
   return { success: Object.values(results).every((x) => x.ok), results, rejected, usedHelper: false };
@@ -208,6 +230,7 @@ function registerPrivilegedHandlers(ipcMain) {
 
 module.exports = {
   ACTIONS,
+  HELPER_SCRIPT,
   HELPER_PATH,
   helperStatus,
   installHelper,

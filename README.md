@@ -105,7 +105,8 @@ One button that cleans, optimizes and hardens the Mac, shows live progress and e
 
 - **Cleans only regenerable data**: app caches, logs, temp files and developer caches (Homebrew, npm, yarn, pnpm, Xcode), and only files older than 3–7 days. It never touches Trash, Downloads, Docker volumes, Mail attachments or `.DS_Store`.
 - **Hardens one way only**: firewall + logging, stealth mode, Gatekeeper, automatic security updates (XProtect / config data), guest account off, auto-login off, password right after locking.
-- **Audits like the specialist tools**: malware/adware scan, startup persistence (unsigned or orphaned LaunchAgents/Daemons, items in hidden folders), network hijacks (system proxy, `/etc/hosts`, configuration profiles) and pending macOS updates. Findings are reported, never deleted.
+- **Audits like the specialist tools**: malware/adware scan, startup persistence (unsigned or orphaned LaunchAgents/Daemons, items in hidden folders), network hijacks (system proxy, `/etc/hosts`, configuration profiles) and pending macOS updates. Findings are reported, never changed on their own.
+- **Fix it right there**: every warning has its own button. Install pending Apple updates, disable a startup item, quarantine a file, turn off a proxy or `/etc/hosts` redirects, close or trust a program that sends data, turn a protection back on. Anything that stops or moves something asks first and can be undone, except closing a program. macOS upgrades, FileVault and profiles open the exact System Settings screen, because Apple only allows them from there; "Volver a comprobar" then re-checks just that point.
 
 ### Password prompts
 
