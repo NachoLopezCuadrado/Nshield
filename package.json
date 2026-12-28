@@ -1,6 +1,6 @@
 {
   "name": "nshield",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "N Shield — security, active defense, cleanup and optimization for macOS",
   "main": "main.js",
   "scripts": {
