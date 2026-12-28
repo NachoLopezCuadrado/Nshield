@@ -1,5 +1,6 @@
 const path = require('path');
 const { runCmd, runSudo, SHELL_ENV } = require('./helpers');
+const { shq, isSafeAppPath } = require('./shell-safe');
 const { runPrivileged } = require('./privileged');
 
 const FW = '/usr/libexec/ApplicationFirewall/socketfilterfw';
@@ -98,15 +99,16 @@ function registerFirewallHandlers(ipcMain, app) {
   // ─── 5. App Rule (allow / block / remove) ───
   ipcMain.handle('firewall:rule', async (_, { appPath, action }) => {
     try {
+      // La ruta llega del renderer: se valida y se entrecomilla antes de ir a root.
+      if (!isSafeAppPath(appPath)) return { success: false, error: 'Ruta de aplicación no válida' };
+      const p = shq(appPath);
       let result;
       if (action === 'allow') {
-        runSudo(`${FW} --add ${appPath}`);
-        result = runSudo(`${FW} --unblockapp ${appPath}`);
+        result = runSudo(`${FW} --add ${p}; ${FW} --unblockapp ${p}`);
       } else if (action === 'block') {
-        runSudo(`${FW} --add ${appPath}`);
-        result = runSudo(`${FW} --blockapp ${appPath}`);
+        result = runSudo(`${FW} --add ${p}; ${FW} --blockapp ${p}`);
       } else if (action === 'remove') {
-        result = runSudo(`${FW} --remove ${appPath}`);
+        result = runSudo(`${FW} --remove ${p}`);
       } else {
         return { success: false, error: `Unknown action: ${action}` };
       }
