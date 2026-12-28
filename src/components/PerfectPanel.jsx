@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   WandSparkles, CircleCheck, TriangleAlert, LoaderCircle, Circle, CircleMinus,
-  KeyRound, ShieldCheck, HardDrive, Sparkles,
+  KeyRound, ShieldCheck, HardDrive, Sparkles, RefreshCw, Wrench, ExternalLink,
 } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
+import ConfirmModal from './ConfirmModal';
 
 const GROUPS = {
   clean: 'Limpieza',
@@ -20,6 +21,16 @@ function StepIcon({ status }) {
   return <Circle size={18} color="var(--text-muted)" />;
 }
 
+function FixButtons({ fixes, onFix, disabled }) {
+  if (!fixes || !fixes.length) return null;
+  return fixes.map((f) => (
+    <button key={f.id} className="perfect-fix" onClick={() => onFix(f)} disabled={disabled}>
+      {f.manual ? <ExternalLink size={13} /> : <Wrench size={13} />}
+      {f.label}
+    </button>
+  ));
+}
+
 export default function PerfectPanel({ onNavigate }) {
   const { addToast } = useToast();
   const [steps, setSteps] = useState([]);
@@ -27,7 +38,8 @@ export default function PerfectPanel({ onNavigate }) {
   const [summary, setSummary] = useState(null);
   const [priv, setPriv] = useState(null);
   const [privBusy, setPrivBusy] = useState(false);
-  const unsub = useRef(null);
+  const [confirm, setConfirm] = useState(null);
+  const live = useRef(false); // a progress message arrived: newer than the saved state
 
   const refreshPriv = async () => {
     try { setPriv(await window.macshield.privStatus()); } catch { setPriv(null); }
@@ -35,30 +47,51 @@ export default function PerfectPanel({ onNavigate }) {
 
   useEffect(() => {
     refreshPriv();
-    return () => unsub.current && unsub.current();
+    const off = window.macshield.onPerfectProgress((msg) => {
+      live.current = true;
+      if (msg.type === 'plan') { setSteps(msg.steps); setSummary(null); setRunning(true); }
+      if (msg.type === 'step') setSteps((prev) => prev.map((s) => (s.id === msg.step.id ? msg.step : s)));
+      if (msg.type === 'done') { setSummary(msg.summary); setSteps(msg.summary.steps); setRunning(false); }
+      if (msg.type === 'error') setRunning(false);
+    });
+    // Coming back from another panel: show the last report, with its buttons.
+    window.macshield.perfectState().then((st) => {
+      if (!st || live.current) return;
+      setSteps(st.steps);
+      setSummary(st.summary);
+      setRunning(st.running);
+    }).catch(() => {});
+    return off;
   }, []);
 
   const run = async () => {
     setRunning(true);
     setSummary(null);
     setSteps([]);
-    unsub.current && unsub.current();
-    unsub.current = window.macshield.onPerfectProgress((msg) => {
-      if (msg.type === 'plan') setSteps(msg.steps);
-      if (msg.type === 'step') setSteps((prev) => prev.map((s) => (s.id === msg.step.id ? msg.step : s)));
-      if (msg.type === 'done') setSummary(msg.summary);
-    });
     try {
       const res = await window.macshield.perfectRun();
       if (res && res.error) addToast({ type: 'error', message: res.error });
-      else if (res) setSummary(res);
     } catch (e) {
       addToast({ type: 'error', message: e.message });
     }
-    unsub.current && unsub.current();
-    unsub.current = null;
     setRunning(false);
   };
+
+  // Every button on a warning ends here. The step's new state arrives as progress.
+  const report = async (promise) => {
+    try {
+      const r = await promise;
+      if (!r.cancelled) addToast({ type: !r.success ? 'error' : r.manual ? 'info' : 'success', message: r.message, duration: r.manual ? 10000 : undefined });
+    } catch (e) {
+      addToast({ type: 'error', message: e.message });
+    }
+    refreshPriv();
+  };
+  const applyFix = (fix) => report(window.macshield.perfectFix(fix.id));
+  const onFix = (fix) => (fix.confirm ? setConfirm(fix) : applyFix(fix));
+  const recheck = (stepId) => report(window.macshield.perfectRecheck(stepId));
+  const isBusy = (stepId) => steps.some((s) => s.id === stepId && s.status === 'running');
+  const fixing = !running && steps.some((s) => s.status === 'running');
 
   const togglePriv = async () => {
     setPrivBusy(true);
@@ -84,7 +117,7 @@ export default function PerfectPanel({ onNavigate }) {
       </div>
 
       <div className="perfect-hero">
-        <button className={`perfect-button ${running ? 'running' : ''}`} onClick={run} disabled={running}>
+        <button className={`perfect-button ${running ? 'running' : ''}`} onClick={run} disabled={running || fixing}>
           {running ? <LoaderCircle size={40} className="spinning" /> : <WandSparkles size={40} />}
           <span>{running ? `${pct}%` : 'Dejar perfecto'}</span>
         </button>
@@ -101,7 +134,7 @@ export default function PerfectPanel({ onNavigate }) {
               : 'Sin él te pedimos la clave una sola vez por pasada. Actívalo (te la pedirá una última vez) para no volver a escribirla: solo permite una lista fija de acciones que protegen o mantienen el Mac.'}
           </p>
           {priv && priv.supported !== false && (
-            <button className="btn-scan outline" onClick={togglePriv} disabled={privBusy || running}>
+            <button className="btn-scan outline" onClick={togglePriv} disabled={privBusy || running || fixing}>
               {privBusy ? <span className="spinner" /> : <ShieldCheck size={16} />}
               {passwordless ? 'Desactivar' : priv && priv.outdated ? 'Actualizar asistente' : 'Activar'}
             </button>
@@ -155,9 +188,12 @@ export default function PerfectPanel({ onNavigate }) {
               <li key={i}>
                 <strong>{w.title}</strong>
                 <span>{w.detail}</span>
-                {w.panel && onNavigate && (
-                  <button className="perfect-link" onClick={() => onNavigate(w.panel)}>Ir al panel →</button>
-                )}
+                <div className="perfect-actions">
+                  <FixButtons fixes={w.fixes} onFix={onFix} disabled={isBusy(w.stepId)} />
+                  {w.panel && onNavigate && (
+                    <button className="perfect-link" onClick={() => onNavigate(w.panel)}>Ir al panel →</button>
+                  )}
+                </div>
               </li>
             ))}
           </ul>
@@ -180,12 +216,28 @@ export default function PerfectPanel({ onNavigate }) {
                       {s.detail && <div className="perfect-step-detail">{s.detail}</div>}
                       {s.findings && (
                         <ul className="perfect-findings">
-                          {s.findings.slice(0, 8).map((f) => (
-                            <li key={f.plist}><code>{f.plist}</code> — {f.reasons.join(', ')}</li>
+                          {s.findings.map((f) => (
+                            <li key={f.plist}>
+                              <code>{f.plist}</code> — {f.reasons.join(', ')}
+                              {f.fixes && f.fixes.length > 0 && (
+                                <div className="perfect-actions"><FixButtons fixes={f.fixes} onFix={onFix} disabled={running} /></div>
+                              )}
+                            </li>
                           ))}
                         </ul>
                       )}
                     </div>
+                    {!running && (s.canRecheck || (s.fixes && s.fixes.length > 0)) && (
+                      <div className="perfect-actions perfect-step-actions">
+                        <FixButtons fixes={s.fixes} onFix={onFix} />
+                        {s.canRecheck && (
+                          <button className="perfect-fix ghost" onClick={() => recheck(s.id)}>
+                            <RefreshCw size={13} />
+                            Volver a comprobar
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -193,6 +245,17 @@ export default function PerfectPanel({ onNavigate }) {
           })}
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={!!confirm}
+        variant="warning"
+        title={confirm ? confirm.label : ''}
+        message={confirm ? confirm.confirm : ''}
+        items={(confirm && confirm.items) || []}
+        confirmText={confirm ? confirm.label : 'Confirmar'}
+        onCancel={() => setConfirm(null)}
+        onConfirm={() => { const fix = confirm; setConfirm(null); applyFix(fix); }}
+      />
     </div>
   );
 }

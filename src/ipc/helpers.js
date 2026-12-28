@@ -46,6 +46,9 @@ function runCmdAsync(cmd, timeout = 60000) {
   });
 }
 
+// ─── Quote a value for sh/bash: nothing inside it is ever expanded ───
+const shq = (value) => `'${String(value).replace(/'/g, "'\\''")}'`;
+
 // ─── Format bytes to human-readable ───
 function formatSize(bytes) {
   if (!bytes || bytes === 0) return '0 B';
@@ -60,5 +63,6 @@ module.exports = {
   runSudo,
   runCmdAsync,
   formatSize,
+  shq,
   SHELL_ENV,
 };

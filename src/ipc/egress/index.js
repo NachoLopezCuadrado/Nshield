@@ -478,6 +478,8 @@ async function quickCheck() {
     internet: r.totals.internet,
     suspicious: bad.map((p) => ({
       name: p.name, path: p.path, pid: p.pid,
+      // Solo se ofrece cerrarlo desde fuera del panel si es un único proceso cerrable.
+      closable: p.members.length === 1 && p.members[0].closable,
       to: p.destinations.filter((d) => d.verdict === VERDICT.BAD).slice(0, 3).map((d) => `${d.host || d.ip}:${d.port}`),
       reasons: [...new Set(p.destinations.filter((d) => d.verdict === VERDICT.BAD).flatMap((d) => d.reasons))].slice(0, 3),
     })),
@@ -496,6 +498,41 @@ function publicConfig() {
   const c = config();
   return { externalLookups: c.externalLookups, watch: c.watch, intervalSec: c.intervalSec, notify: c.notify,
     trustedProcesses: c.trustedProcesses, trustedDestinations: c.trustedDestinations };
+}
+
+// Cierra (SIGTERM) UN solo PID, elegido en la confirmación. Antes de cerrarlo se
+// comprueba otra vez que sigue siendo el mismo programa (mismo comando) y que no
+// es de Claude, de launchd ni de N Shield. Nunca se cierra una fila en bloque.
+async function closeProcess(rawPid) {
+  const pid = Number(rawPid);
+  const p = findInLastScan(pid);
+  const member = p && (p.members || []).find((m) => m.pid === pid);
+  if (!member) return { success: false, message: 'Solo se pueden cerrar procesos del último análisis' };
+  const { tree, jobs } = await processTree();
+  const now = tree.get(pid);
+  if (!now) return { success: false, message: 'Ese proceso ya se había cerrado' };
+  if (now.args !== member.args) return { success: false, message: 'Ese número de proceso ya es otro programa: vuelve a analizar' };
+  const g = core.killGuard(pid, tree, { jobs, selfPid: process.pid, selfPpid: process.ppid });
+  if (!g.allowed) return { success: false, message: `No lo cierro: ${g.reason}` };
+  try { process.kill(pid, 'SIGTERM'); } catch (e) {
+    return { success: false, message: e.code === 'EPERM' ? 'No tienes permiso para cerrar este proceso' : 'Ese proceso ya se había cerrado' };
+  }
+  await new Promise((r) => setTimeout(r, 1500));
+  let alive = true;
+  try { process.kill(pid, 0); } catch { alive = false; }
+  return { success: true, message: alive ? `Se pidió al proceso ${pid} que se cerrara; sigue abierto` : `Proceso ${pid} cerrado` };
+}
+
+// Marca como de confianza un programa que salió en el último análisis.
+function trustProcess(pid, trusted = true) {
+  const c = config();
+  const p = findInLastScan(Number(pid));
+  if (!p) return { success: false, message: 'Vuelve a analizar: ese proceso ya no está en la lista' };
+  if (!p.path) return { success: false, message: 'No se conoce la ruta de este proceso' };
+  c.trustedProcesses = c.trustedProcesses.filter((x) => x !== p.path);
+  if (trusted) c.trustedProcesses.push(p.path);
+  saveConfig();
+  return { success: true, message: `${p.name} marcado como de confianza`, settings: publicConfig() };
 }
 
 function registerEgressHandlers(ipcMain, app) {
@@ -530,9 +567,7 @@ function registerEgressHandlers(ipcMain, app) {
     const p = findInLastScan(Number(pid));
     if (!p) return { success: false, message: 'Vuelve a analizar: ese proceso ya no está en la lista' };
     if (kind === 'process') {
-      if (!p.path) return { success: false, message: 'No se conoce la ruta de este proceso' };
-      c.trustedProcesses = c.trustedProcesses.filter((x) => x !== p.path);
-      if (trusted !== false) c.trustedProcesses.push(p.path);
+      return trustProcess(pid, trusted !== false);
     } else if (kind === 'destination') {
       const d = p.destinations.find((x) => x.ip === value || x.host === value);
       if (!d) return { success: false, message: 'Destino no encontrado en el último análisis' };
@@ -554,28 +589,7 @@ function registerEgressHandlers(ipcMain, app) {
     return publicConfig();
   });
 
-  // Cierra (SIGTERM) UN solo PID, elegido en la confirmación. Antes de cerrarlo se
-  // comprueba otra vez que sigue siendo el mismo programa (mismo comando) y que no
-  // es de Claude, de launchd ni de N Shield. Nunca se cierra una fila en bloque.
-  ipcMain.handle('egress:kill', async (_, req) => {
-    const pid = Number(req && typeof req === 'object' ? req.pid : req);
-    const p = findInLastScan(pid);
-    const member = p && (p.members || []).find((m) => m.pid === pid);
-    if (!member) return { success: false, message: 'Solo se pueden cerrar procesos del último análisis' };
-    const { tree, jobs } = await processTree();
-    const now = tree.get(pid);
-    if (!now) return { success: false, message: 'Ese proceso ya se había cerrado' };
-    if (now.args !== member.args) return { success: false, message: 'Ese número de proceso ya es otro programa: vuelve a analizar' };
-    const g = core.killGuard(pid, tree, { jobs, selfPid: process.pid, selfPpid: process.ppid });
-    if (!g.allowed) return { success: false, message: `No lo cierro: ${g.reason}` };
-    try { process.kill(pid, 'SIGTERM'); } catch (e) {
-      return { success: false, message: e.code === 'EPERM' ? 'No tienes permiso para cerrar este proceso' : 'Ese proceso ya se había cerrado' };
-    }
-    await new Promise((r) => setTimeout(r, 1500));
-    let alive = true;
-    try { process.kill(pid, 0); } catch { alive = false; }
-    return { success: true, message: alive ? `Se pidió al proceso ${pid} que se cerrara; sigue abierto` : `Proceso ${pid} cerrado` };
-  });
+  ipcMain.handle('egress:kill', (_, req) => closeProcess(req && typeof req === 'object' ? req.pid : req));
 
   ipcMain.handle('egress:reveal', (_, pid) => {
     const p = findInLastScan(Number(pid));
@@ -596,4 +610,4 @@ function registerEgressHandlers(ipcMain, app) {
   else startWatch();
 }
 
-module.exports = { registerEgressHandlers, scan, quickCheck, startWatch, stopWatch, _state: state };
+module.exports = { registerEgressHandlers, scan, quickCheck, closeProcess, trustProcess, startWatch, stopWatch, _state: state };

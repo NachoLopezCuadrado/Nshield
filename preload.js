@@ -3,6 +3,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('macshield', {
   // "Dejar perfecto" (one-click)
   perfectRun: () => ipcRenderer.invoke('perfect:run'),
+  perfectState: () => ipcRenderer.invoke('perfect:state'),
+  perfectFix: (fixId) => ipcRenderer.invoke('perfect:fix', fixId),
+  perfectRecheck: (stepId) => ipcRenderer.invoke('perfect:recheck', stepId),
   onPerfectProgress: (cb) => {
     const listener = (_, msg) => cb(msg);
     ipcRenderer.on('perfect:progress', listener);
